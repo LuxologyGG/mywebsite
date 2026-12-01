@@ -13,8 +13,9 @@ export function isBot(ua = "") {
   );
 }
 
-export function isoDay() {
-  return new Date().toISOString().slice(0, 10);
+/** UTC calendar day (YYYY-MM-DD) for `at` (ms since epoch), defaulting to now. */
+export function isoDay(at = Date.now()) {
+  return new Date(at).toISOString().slice(0, 10);
 }
 
 export function cleanPage(value) {

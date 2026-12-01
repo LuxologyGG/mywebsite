@@ -1,0 +1,598 @@
+{
+  "last-modified-date": {
+    "value": 1787702740392
+  },
+  "group": [
+    {
+      "last-modified-date": {
+        "value": 1787702740392
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.3390/hematolrep18040060",
+            "external-id-normalized": {
+              "value": "10.3390/hematolrep18040060",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": {
+              "value": "https://doi.org/10.3390/hematolrep18040060"
+            },
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "work-summary": [
+        {
+          "put-code": 224492383,
+          "created-date": {
+            "value": 1787322368303
+          },
+          "last-modified-date": {
+            "value": 1787322368303
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/0000-0001-9884-1913",
+              "path": "0000-0001-9884-1913",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Crossref"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "A Narrative Review of Zinc Deficiency-Associated Anemia"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.3390/hematolrep18040060",
+                "external-id-normalized": {
+                  "value": "10.3390/hematolrep18040060",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.3390/hematolrep18040060"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://doi.org/10.3390/hematolrep18040060"
+          },
+          "type": "journal-article",
+          "publication-date": {
+            "year": {
+              "value": "2026"
+            },
+            "month": {
+              "value": "08"
+            },
+            "day": {
+              "value": "21"
+            }
+          },
+          "journal-title": {
+            "value": "Hematology Reports"
+          },
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/224492383",
+          "display-index": "1"
+        },
+        {
+          "put-code": 224855544,
+          "created-date": {
+            "value": 1787702740392
+          },
+          "last-modified-date": {
+            "value": 1787702740392
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/APP-WRQOUAK78G5F7GMD",
+              "path": "APP-WRQOUAK78G5F7GMD",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Multidisciplinary Digital Publishing Institute"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "A Narrative Review of Zinc Deficiency-Associated Anemia"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.3390/hematolrep18040060",
+                "external-id-normalized": {
+                  "value": "10.3390/hematolrep18040060",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.3390/hematolrep18040060"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://www.mdpi.com/2038-8330/18/4/60"
+          },
+          "type": "journal-article",
+          "publication-date": {
+            "year": {
+              "value": "2026"
+            },
+            "month": {
+              "value": "08"
+            },
+            "day": null
+          },
+          "journal-title": {
+            "value": "Hematology Reports"
+          },
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/224855544",
+          "display-index": "1"
+        }
+      ]
+    },
+    {
+      "last-modified-date": {
+        "value": 1780969804614
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.20944/preprints202606.0210.v1",
+            "external-id-normalized": {
+              "value": "10.20944/preprints202606.0210.v1",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": {
+              "value": "https://doi.org/10.20944/preprints202606.0210.v1"
+            },
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "work-summary": [
+        {
+          "put-code": 216793434,
+          "created-date": {
+            "value": 1780622485052
+          },
+          "last-modified-date": {
+            "value": 1780622485052
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/0000-0001-9884-1913",
+              "path": "0000-0001-9884-1913",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Crossref"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "A Comprehensive Review of Zinc Deficiency-Associated Anemia"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.20944/preprints202606.0210.v1",
+                "external-id-normalized": {
+                  "value": "10.20944/preprints202606.0210.v1",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.20944/preprints202606.0210.v1"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://doi.org/10.20944/preprints202606.0210.v1"
+          },
+          "type": "preprint",
+          "publication-date": {
+            "year": {
+              "value": "2026"
+            },
+            "month": {
+              "value": "06"
+            },
+            "day": {
+              "value": "04"
+            }
+          },
+          "journal-title": null,
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/216793434",
+          "display-index": "1"
+        },
+        {
+          "put-code": 217121737,
+          "created-date": {
+            "value": 1780969804614
+          },
+          "last-modified-date": {
+            "value": 1780969804614
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/APP-WRQOUAK78G5F7GMD",
+              "path": "APP-WRQOUAK78G5F7GMD",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Multidisciplinary Digital Publishing Institute"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "A Comprehensive Review of Zinc Deficiency-Associated Anemia"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.20944/preprints202606.0210.v1",
+                "external-id-normalized": {
+                  "value": "10.20944/preprints202606.0210.v1",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.20944/preprints202606.0210.v1"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": null,
+          "type": "working-paper",
+          "publication-date": null,
+          "journal-title": null,
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/217121737",
+          "display-index": "1"
+        }
+      ]
+    },
+    {
+      "last-modified-date": {
+        "value": 1767910145508
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.22541/au.176790892.25599810/v1",
+            "external-id-normalized": {
+              "value": "10.22541/au.176790892.25599810/v1",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": {
+              "value": "https://doi.org/10.22541/au.176790892.25599810/v1"
+            },
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "work-summary": [
+        {
+          "put-code": 201851027,
+          "created-date": {
+            "value": 1767910145508
+          },
+          "last-modified-date": {
+            "value": 1767910145508
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/0000-0001-9884-1913",
+              "path": "0000-0001-9884-1913",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Crossref"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "Living Machines: The Potential of ABBMs for Precision Oncology"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.22541/au.176790892.25599810/v1",
+                "external-id-normalized": {
+                  "value": "10.22541/au.176790892.25599810/v1",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.22541/au.176790892.25599810/v1"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://doi.org/10.22541/au.176790892.25599810/v1"
+          },
+          "type": "preprint",
+          "publication-date": {
+            "year": {
+              "value": "2026"
+            },
+            "month": {
+              "value": "01"
+            },
+            "day": {
+              "value": "08"
+            }
+          },
+          "journal-title": null,
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/201851027",
+          "display-index": "1"
+        }
+      ]
+    },
+    {
+      "last-modified-date": {
+        "value": 1759809551443
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "source-work-id",
+            "external-id-value": "29896883",
+            "external-id-normalized": {
+              "value": "29896883",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          },
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.6084/m9.figshare.29896883",
+            "external-id-normalized": {
+              "value": "10.6084/m9.figshare.29896883",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": null,
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "work-summary": [
+        {
+          "put-code": 193623033,
+          "created-date": {
+            "value": 1759809551443
+          },
+          "last-modified-date": {
+            "value": 1759809551443
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/0000-0001-9892-9368",
+              "path": "0000-0001-9892-9368",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "figshare"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "Living Machines: Algae-Based Biohybrid Microrobots for Precision Oncology"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "source-work-id",
+                "external-id-value": "29896883",
+                "external-id-normalized": {
+                  "value": "29896883",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": null,
+                "external-id-relationship": "self"
+              },
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.6084/m9.figshare.29896883",
+                "external-id-normalized": {
+                  "value": "10.6084/m9.figshare.29896883",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": null,
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://figshare.com/articles/preprint/Living_Machines_Algae-Based_Biohybrid_Microrobots_for_Precision_Oncology/29896883"
+          },
+          "type": "preprint",
+          "publication-date": {
+            "year": {
+              "value": "2025"
+            },
+            "month": {
+              "value": "10"
+            },
+            "day": {
+              "value": "07"
+            }
+          },
+          "journal-title": null,
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/193623033",
+          "display-index": "1"
+        }
+      ]
+    },
+    {
+      "last-modified-date": {
+        "value": 1755222099872
+      },
+      "external-ids": {
+        "external-id": [
+          {
+            "external-id-type": "doi",
+            "external-id-value": "10.22541/au.175519282.29478875/v1",
+            "external-id-normalized": {
+              "value": "10.22541/au.175519282.29478875/v1",
+              "transient": true
+            },
+            "external-id-normalized-error": null,
+            "external-id-url": {
+              "value": "https://doi.org/10.22541/au.175519282.29478875/v1"
+            },
+            "external-id-relationship": "self"
+          }
+        ]
+      },
+      "work-summary": [
+        {
+          "put-code": 189854885,
+          "created-date": {
+            "value": 1755222099872
+          },
+          "last-modified-date": {
+            "value": 1755222099872
+          },
+          "source": {
+            "source-orcid": null,
+            "source-client-id": {
+              "uri": "https://orcid.org/client/0000-0001-9884-1913",
+              "path": "0000-0001-9884-1913",
+              "host": "orcid.org"
+            },
+            "source-name": {
+              "value": "Crossref"
+            },
+            "assertion-origin-orcid": null,
+            "assertion-origin-client-id": null,
+            "assertion-origin-name": null
+          },
+          "title": {
+            "title": {
+              "value": "Living Machines: Algae-Based Biohybrid Microrobots for Precision Oncology"
+            },
+            "subtitle": null,
+            "translated-title": null
+          },
+          "external-ids": {
+            "external-id": [
+              {
+                "external-id-type": "doi",
+                "external-id-value": "10.22541/au.175519282.29478875/v1",
+                "external-id-normalized": {
+                  "value": "10.22541/au.175519282.29478875/v1",
+                  "transient": true
+                },
+                "external-id-normalized-error": null,
+                "external-id-url": {
+                  "value": "https://doi.org/10.22541/au.175519282.29478875/v1"
+                },
+                "external-id-relationship": "self"
+              }
+            ]
+          },
+          "url": {
+            "value": "https://doi.org/10.22541/au.175519282.29478875/v1"
+          },
+          "type": "preprint",
+          "publication-date": {
+            "year": {
+              "value": "2025"
+            },
+            "month": {
+              "value": "08"
+            },
+            "day": {
+              "value": "14"
+            }
+          },
+          "journal-title": null,
+          "visibility": "public",
+          "path": "/0009-0007-9651-9681/work/189854885",
+          "display-index": "1"
+        }
+      ]
+    }
+  ],
+  "path": "/0009-0007-9651-9681/works"
+}

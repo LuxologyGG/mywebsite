@@ -1,485 +1,389 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" class="no-js">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>
-    /* Send phones to /mobile/. Runs inline and before any stylesheet so the
-     * redirect happens ahead of first paint rather than flashing the desktop
-     * layout. Deliberately client-side: Cloudflare's asset handler serves "/"
-     * before the Worker sees it, so a Worker-side redirect would never fire.
-     *
-     * Opting out is the "View Full Site" link on /mobile/, which sets
-     * prefer_desktop=1 for a day. Crawlers are left on the full site so it is
-     * the version that gets indexed, and tablets keep the desktop layout. */
-    (function () {
-      try {
-        if (location.pathname !== '/') return;
-        if (/(?:^|;\s*)prefer_desktop=1/.test(document.cookie)) return;
-        var ua = navigator.userAgent || '';
-        if (/bot|crawl|spider|slurp|bingpreview|headless|lighthouse/i.test(ua)) return;
-        var phone = /Android.*Mobile|iPhone|iPod|Windows Phone|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-        if (phone && window.innerWidth <= 820) location.replace('/mobile/');
-      } catch (e) { /* never block the page on this */ }
-    })();
-  </script>
-  <title>Camron Farjami — camr.one</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Camron Farjami</title>
+  <meta name="description" content="Camron Farjami: pre-med biology student at the University of Michigan, hematology and oncology researcher, founder of Homa. Research, essays, things I build, and a field of ASCII specimens that each tell a story.">
   <meta name="author" content="Camron Farjami">
-  <meta name="description" content="Camron Farjami — biology and pre-medicine student, hematology/oncology researcher, and builder. Research, publications, projects, and contact.">
-  <meta name="theme-color" content="#ffffff">
-  <meta property="og:title" content="Camron Farjami — camr.one">
-  <meta property="og:description" content="Biology and pre-medicine student, hematology/oncology researcher, and builder.">
+  <meta name="theme-color" content="#060606" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ecebe5" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://camr.one/">
+  <meta property="og:title" content="Camron Farjami">
+  <meta property="og:description" content="Pre-med at Michigan. Blood cancer research. Founder of Homa.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://camr.one/">
-  <meta property="og:image" content="/photos/pfp.png">
+  <meta property="og:image" content="https://camr.one/photos/pfp.png">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Camron Farjami — camr.one">
-  <meta name="twitter:description" content="Biology and pre-medicine student, hematology/oncology researcher, and builder.">
-  <link rel="icon" type="image/png" href="/photos/poker-chip(1).png">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@100..900&display=swap">
-  <!-- Site styles, split by concern; load order preserves the cascade. -->
-  <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/explore.css">
-  <link rel="stylesheet" href="/css/projects.css">
-  <link rel="stylesheet" href="/css/ip.css">
-  <link rel="stylesheet" href="/css/tabs.css">
-  <link rel="stylesheet" href="/css/timeline.css">
-  <link rel="stylesheet" href="/css/blog.css">
-  <link rel="stylesheet" href="/css/experience.css">
-  <link rel="stylesheet" href="/css/listing.css">
-  <link rel="stylesheet" href="/css/contact.css">
-  <link rel="stylesheet" href="/css/overview.css">
-  <link rel="stylesheet" href="/css/contactbar.css">
-  <link rel="stylesheet" href="/css/interests.css">
-  <link rel="stylesheet" href="/css/notfound.css">
-  <link rel="stylesheet" href="/css/light.css">
-  <link rel="stylesheet" href="/paste/style.css">
-  <link rel="stylesheet" href="/upload/style.css">
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/gh/bsehovac/shader-program@master/ShaderProgram.js"></script>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.classList.remove('no-js');
+      try {
+        var t = localStorage.getItem('theme');
+        if (t && t.charAt(0) === '"') t = JSON.parse(t);
+        if (t !== 'light' && t !== 'dark') t = 'dark';
+        d.dataset.theme = t;
+        var m = localStorage.getItem('motion'); if (m === 'off' || m === '"off"') d.dataset.motion = 'off';
+      } catch (e) {}
+      if (/Chrome\//.test(navigator.userAgent)) d.classList.add('liquid');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('reduce');
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/home.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Person","name":"Camron Farjami","url":"https://camr.one","email":"mailto:camron@camr.one","jobTitle":"Pre-med biology student and researcher","affiliation":{"@type":"CollegeOrUniversity","name":"University of Michigan"},"founder":{"@type":"Organization","name":"Homa","url":"https://homa.bio"},"sameAs":["https://www.linkedin.com/in/camron-farjami-608822359/","https://github.com/LuxologyGG","https://orcid.org/0009-0007-9651-9681"]}
+  </script>
 </head>
-<body>
-  <div class="site-preloader" id="site-preloader">
-    <span class="loader"></span>
-  </div>
-  <div class="nav-preloader" id="nav-preloader">
-    <span class="loader"></span>
-  </div>
-  <div class="world">
-  </div>
+<body class="page-home">
+  <a class="skip" href="#main">Skip to content</a>
 
-  <canvas class="contact-signals" id="contact-signals"></canvas>
-  <div class="overview-bg" id="overview-bg"></div>
+  <div class="field-wrap" aria-hidden="true"><canvas id="field"></canvas></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
 
-
-  <div id="home-view" class="view active">
-    <div id="map-whats-this" class="map-whats-this glassy">
-      <span class="map-whats-this__btn">?</span>
-      <div class="map-whats-this__body" id="map-whats-this-body">
-        <p id="map-whats-this-text"><span id="map-whats-this-desc">The background is a grayscale map of your approximate geolocation based on your IP. This current background is based in</span> <strong id="map-whats-this-area">...</strong></p>
+  <header class="top" id="top">
+    <div class="top-inner">
+      <a class="brand" href="/" aria-label="camr.one, home"><span class="dot" aria-hidden="true"></span>camr.one<span class="slash">/</span><span class="where" data-where>index</span></a>
+      <nav class="dock glass liquid" aria-label="Sections">
+        <span class="thumb" aria-hidden="true"></span>
+        <a href="#index">index</a>
+        <a href="#work">work</a>
+        <a href="#research">research</a>
+        <a href="#writing">writing</a>
+        <a href="/resume">resume</a>
+        <a href="#guestbook">guestbook</a>
+      </nav>
+      <div class="top-right">
+        <div class="presence">
+          <span class="here" title="People on this site right now" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b class="num" data-here>1</b><span>&nbsp;here</span></span>
+          <div class="chips" data-chips></div>
+        </div>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-palette-open aria-label="Open command menu (Ctrl K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg>
+        </button>
+        <button class="icon-btn menu-btn" type="button" data-menu aria-label="Open menu" aria-expanded="false" aria-controls="sheet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+        </button>
       </div>
     </div>
-    <img
-      class="center-image"
-      src="/photos/pfp.png"
-      alt="Centered visual"
-    />
-    <div class="glass-card">
-      <label class="toggle" aria-label="Toggle theme" title="Switch between light and dark mode">
-        <input id="theme-toggle-input" type="checkbox" aria-label="Toggle light mode and dark mode" />
-        <div></div>
-      </label>
-      <button class="back-button" aria-label="Back to prompt" title="Go back">&#8592;</button>
-      <div class="profile-badge">
-        <div class="profile-glass">
-          <img src="/photos/pfp.png" alt="Profile photo" />
-        </div>
-        <div class="profile-text">
-            <div class="profile-name">Hey, I'm Camron <span class="wave-emoji" id="wave-emoji" aria-hidden="true">👋</span></div>
-            <div class="profile-title">Student · Researcher · Founder <a href="/overview" class="overview-btn" title="Quick overview of everything">Overview</a></div>
-            <div class="social-chips">
-              <a class="social-chip" href="https://www.linkedin.com/in/camron-farjami-608822359/" target="_blank" rel="noreferrer" title="My LinkedIn profile">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1-.001 5.001A2.5 2.5 0 0 1 4.98 3.5zM3 9h4v12H3zM9 9h3.8v1.64h.05c.53-.96 1.84-1.97 3.79-1.97C20.42 8.67 21 11.02 21 14.08V21h-4v-6.07c0-1.45-.03-3.31-2.02-3.31c-2.03 0-2.34 1.58-2.34 3.21V21H9z"/></svg>
-              </a>
-              <a class="social-chip" href="https://discord.com/users/1042651808557977600" target="_blank" rel="noreferrer" title="My Discord account">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.793 19.793 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.211.375-.445.865-.609 1.25a16.017 16.017 0 0 0-5.487 0c-.163-.394-.406-.875-.618-1.25a.077.077 0 0 0-.078-.037a19.738 19.738 0 0 0-4.885 1.515a.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 0 0 .031.056a19.889 19.889 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.042-.106a12.3 12.3 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.794 8.18 1.794 12.061 0a.074.074 0 0 1 .078.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.127a12.3 12.3 0 0 1-1.873.891a.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029a19.887 19.887 0 0 0 6.002-3.03a.077.077 0 0 0 .031-.055c.5-5.177-.838-9.674-3.548-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.331a2.42 2.42 0 1 1 0-4.838a2.42 2.42 0 0 1 0 4.838Zm7.955 0a2.42 2.42 0 1 1 0-4.838a2.42 2.42 0 0 1 0 4.838Z"/></svg>
-              </a>
-              <a class="social-chip" href="https://open.spotify.com/user/wt4h8d6mugrn5aid768agec53?si=2d0397c651144bd5" target="_blank" rel="noreferrer" title="My Spotify profile">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5C6.201 1.5 1.5 6.201 1.5 12S6.201 22.5 12 22.5 22.5 17.799 22.5 12 17.799 1.5 12 1.5zm5.384 15.436a.703.703 0 0 1-.968.238c-2.651-1.625-5.984-1.994-9.915-1.099a.703.703 0 0 1-.29-1.373c4.31-.91 8.03-.479 11.023 1.318a.703.703 0 0 1 .15.916zm1.379-3.067a.879.879 0 0 1-1.213.297c-3.031-1.862-7.653-2.402-11.223-1.316a.879.879 0 0 1-.505-1.685c4.062-1.215 9.123-.612 12.578 1.5a.879.879 0 0 1 .363 1.204zm.12-3.253c-3.636-2.164-9.622-2.363-13.085-1.3a1.055 1.055 0 0 1-.606-2.021c3.987-1.196 10.66-.96 15.007 1.619a1.055 1.055 0 1 1-1.116 1.802z"/></svg>
-              </a>
-              <a class="social-chip" href="https://www.last.fm/user/Camronia" target="_blank" rel="noreferrer" title="My Last.fm profile">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.382 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.93-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z"/></svg>
-              </a>
-              <a class="social-chip" href="https://github.com/LuxologyGG" target="_blank" rel="noreferrer" title="My GitHub profile">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38c0-.19-.01-.82-.01-1.49c-2.01.37-2.53-.49-2.69-.94c-.09-.23-.48-.94-.82-1.13c-.28-.15-.68-.52-.01-.53c.63-.01 1.08.58 1.23.82c.72 1.21 1.87.87 2.33.66c.07-.52.28-.87.5-1.07c-1.78-.2-3.64-.89-3.64-3.95c0-.87.31-1.59.82-2.15c-.08-.2-.36-1.02.08-2.12c0 0 .67-.21 2.2.82c.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82c.44 1.1.16 1.92.08 2.12c.51.56.82 1.27.82 2.15c0 3.07-1.87 3.75-3.65 3.95c.29.25.54.73.54 1.48c0 1.07-.01 1.93-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
-              </a>
-              <a class="social-chip" href="https://orcid.org/0009-0007-9651-9681" target="_blank" rel="noreferrer" title="My ORCID profile">
-                <svg viewBox="50 36 170 170" aria-hidden="true"><path fill="currentColor" d="M86.3,186.2H70.9V79.1h15.4v48.4V186.2z"/><path fill="currentColor" d="M108.9,79.1h41.6c39.6,0,57,28.3,57,53.6c0,27.5-21.5,53.6-56.8,53.6h-41.8V79.1z M124.3,172.4h24.5c34.9,0,42.9-26.5,42.9-39.7c0-21.5-13.7-39.7-43.7-39.7h-23.7V172.4z"/><path fill="currentColor" d="M88.7,56.8c0,5.5-4.5,10.1-10.1,10.1c-5.6,0-10.1-4.6-10.1-10.1c0-5.6,4.5-10.1,10.1-10.1C84.2,46.7,88.7,51.3,88.7,56.8z"/></svg>
-              </a>
-              <button class="social-chip copy-chip" id="social-email" type="button" title="Copy my email address">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 4l-8 5l-8-5V6l8 5l8-5Z"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      <div class="blog-content-block">
-        <div class="blog-scroll-area">
-          <!-- Discord Status Banner -->
-          <div class="blog-status-banner glassy" id="blog-status-banner">
-            <div class="blog-status-avatar">
-              <img src="/photos/pfp.png" alt="Profile photo" />
-              <span class="blog-status-dot" id="blog-status-dot"></span>
-            </div>
-            <div class="blog-status-info">
-              <div class="blog-status-name">Camron</div>
-              <div class="blog-status-label">Status of the day</div>
-              <div class="blog-status-custom" id="blog-status-custom">Loading status...</div>
-            </div>
-          </div>
+  </header>
 
-          <!-- Articles -->
-          <h3 class="blog-section-title">Articles</h3>
-          <div class="blog-grid" id="blog-grid">
-            <p class="blog-loading">Loading articles…</p>
-          </div>
+  <nav class="sheet glass" id="sheet" hidden aria-label="Menu">
+    <a href="#index">Index <span>01</span></a>
+    <a href="#work">Work <span>02</span></a>
+    <a href="#research">Research <span>03</span></a>
+    <a href="#writing">Writing <span>04</span></a>
+    <a href="/resume">Resume <span>05</span></a>
+    <a href="#guestbook">Guestbook <span>06</span></a>
+    <a href="#contact">Contact <span>07</span></a>
+  </nav>
 
-          <!-- Publications -->
-          <div class="pub-container glassy">
-            <h3 class="blog-section-title">Publications</h3>
-            <div class="pub-grid" id="pub-grid">
-              <p class="blog-loading">Loading publications…</p>
+  <nav class="rail-index" aria-label="Page sections">
+    <a href="#top" data-label="plate" aria-label="Top"></a>
+    <a href="#index" data-label="index" aria-label="Index"></a>
+    <a href="#work" data-label="work" aria-label="Work"></a>
+    <a href="#research" data-label="research" aria-label="Research"></a>
+    <a href="#writing" data-label="writing" aria-label="Writing"></a>
+    <a href="#resume" data-label="resume" aria-label="Resume"></a>
+    <a href="#guestbook" data-label="guestbook" aria-label="Guestbook"></a>
+    <a href="#contact" data-label="contact" aria-label="Contact"></a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <!-- the plate: the name is drawn by the field behind -->
+    <section class="hero" aria-labelledby="name">
+      <h1 id="name" class="sr-only">Camron Farjami</h1>
+      <div class="plate-title eyebrow"><span>Plate I</span><span class="rule" aria-hidden="true"></span><span>specimens from a life in progress</span></div>
+      <p class="hero-line" data-hero-line data-no-field>
+        <strong>Pre-med at Michigan.</strong><span class="sep">/</span>Blood cancer research.<span class="sep">/</span>Founder of <a class="link" href="https://homa.bio">Homa</a>.
+      </p>
+      <div class="hero-bottom" data-no-field>
+        <div class="field-ctl glass liquid" data-hero-ctl>
+          <button class="btn small" type="button" data-reroll aria-label="Draw a new set of specimens">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+            new specimens
+          </button>
+          <span class="seed">seed <b data-seed>----</b></span>
+          <button class="icon-btn" type="button" data-motion-toggle aria-label="Pause motion" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
+          </button>
+        </div>
+        <div class="catalog" aria-live="polite">
+          <div class="cap" data-caption>hover a specimen · click it to read its story</div>
+          <div class="dots" data-dots aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="scroll-cue" aria-hidden="true"><i></i>scroll</div>
+    </section>
+
+    <!-- 01 index -->
+    <section class="section" id="index" aria-labelledby="index-h">
+      <div class="wrap garden">
+        <aside class="rail rail-left" aria-label="Specimen index">
+          <h3>Specimens <span data-seen-count>0/31</span></h3>
+          <ul class="spec-list" data-spec-list></ul>
+        </aside>
+
+        <article class="paper glass rv">
+          <div class="eyebrow"><b>§ 01</b> · index · every underlined word has a story</div>
+          <h2 class="h2" id="index-h">Hi, I'm <em>Camron.</em></h2>
+          <div class="prose" data-prose>
+            <p>I'm a first-year biology student at the University of Michigan on the <a class="story-link" data-topic="clinic">pre-med</a> track. Most of my time goes to <a class="story-link" data-topic="hemonc">hematology and oncology</a> research: case reports out of USC Norris and Loma Linda, a review of zinc deficiency anemia, and a myeloma talk in Carmel this January. I want to be an oncologist, and <a class="story-link" data-topic="antibodies">antibodies</a> keep showing up in the work.</p>
+            <p>I also build. I founded <a class="story-link" data-topic="homa">Homa</a>, a research reference that maps <a class="story-link" data-topic="nootropics">supplements and nootropics</a> to the pathways they act on. I write the <a class="story-link" data-topic="code">code</a> and do the <a class="story-link" data-topic="design">design</a> for most of what I make, this site included, and a small fleet of <a class="story-link" data-topic="agents">AI agents</a> handles the boring parts. Call it <a class="story-link" data-topic="founder">the founder side</a>. It sits next to the doctor side, not instead of it.</p>
+            <p>The thread through all of it is mechanism. <a class="story-link" data-topic="orgo">Organic chemistry</a> for the arrows, <a class="story-link" data-topic="neuro">neuroscience</a> for how far a brain can be pushed, <a class="story-link" data-topic="protein">protein engineering</a> and <a class="story-link" data-topic="bioeng">algae microrobots</a> for how far biology can be pushed back. I write essays on <a class="story-link" data-topic="philosophy">the hedonistic imperative</a>, <a class="story-link" data-topic="longevity">longevity</a> and <a class="story-link" data-topic="consciousness">consciousness</a>, mostly to find out what I think.</p>
+            <p>Before Michigan: four years of <a class="story-link" data-topic="debate">policy debate</a>, a <a class="story-link" data-topic="tkd">Poom black belt</a> and 150+ taekwondo classes taught, <a class="story-link" data-topic="scioly">Science Olympiad</a>, and the <a class="story-link" data-topic="aerospace">aerospace club</a> I helped start. Now: <a class="story-link" data-topic="lifting">lifting</a> on a split, a <a class="story-link" data-topic="biometrics">Garmin</a> that never comes off, <a class="story-link" data-topic="skiing">skiing</a>, the <a class="story-link" data-topic="piano">piano</a>, <a class="story-link" data-topic="cooking">Persian cooking</a>, <a class="story-link" data-topic="film">film</a>, <a class="story-link" data-topic="pickleball">pickleball</a>, a <a class="story-link" data-topic="gaming">Minecraft server</a> for my friends and a <a class="story-link" data-topic="markets">stock account an AI runs</a>. I bike to class in <a class="story-link" data-topic="annarbor">Ann Arbor</a>. Home is <a class="story-link" data-topic="pv">Palos Verdes</a>.</p>
+          </div>
+          <div class="now">
+            <div class="eyebrow">Now · <span data-now-date>December 2026</span></div>
+            <ul data-now></ul>
+          </div>
+        </article>
+
+        <aside class="rail rail-right" aria-label="Live">
+          <div class="live-stack">
+            <div class="card glass presence-card">
+              <div class="k">here now <span class="live on" data-ws-state><i></i>live</span></div>
+              <div class="big-num num" data-here-big>1<small>visitor</small></div>
+              <div class="who" data-who></div>
+              <div class="sub" data-you>You are visitor <b>#…</b></div>
             </div>
+            <div class="card glass">
+              <div class="k">camron, right now <span class="live" data-discord-live><i></i><span data-discord-state>…</span></span></div>
+              <div class="status">
+                <div class="av"><img src="/photos/pfp.png" alt="" data-discord-avatar width="44" height="44"><i data-discord-dot></i></div>
+                <div><div class="line1" data-discord-line1>Connecting…</div><div class="line2" data-discord-line2>&nbsp;</div></div>
+              </div>
+            </div>
+            <div class="card glass" data-music-card>
+              <div class="k"><span data-music-k>listening</span> <span class="live" data-music-live><i></i>spotify</span></div>
+              <div class="track">
+                <div class="vinyl" data-vinyl><img alt="" data-music-art width="22" height="22" src="/photos/discord-idle.png"></div>
+                <div style="min-width:0"><div class="t" data-music-title>Nothing playing</div><div class="a" data-music-artist>the room is quiet</div>
+                  <div class="bar" data-music-bar hidden><i></i></div><div class="times" data-music-times hidden><span>0:00</span><span>0:00</span></div></div>
+              </div>
+            </div>
+            <div class="card glass">
+              <div class="k">ann arbor <span class="mono" data-aa-tz>EST</span></div>
+              <div class="big-num num" data-aa-time>--:--</div>
+              <div class="sub" data-aa-weather>checking the sky…</div>
+            </div>
+            <div class="card glass">
+              <div class="k">site <span class="mono">all time</span></div>
+              <div class="stat-row">
+                <div><span>views</span><b><number-flow class="num" data-views>…</number-flow></b></div>
+                <div><span>people</span><b><number-flow class="num" data-uniques>…</number-flow></b></div>
+                <div><span>today</span><b><number-flow class="num" data-today>…</number-flow></b></div>
+              </div>
+            </div>
+            <div class="card glass">
+              <div class="k">commits, last year <span class="mono" data-commits-total>…</span></div>
+              <div class="barcode" data-barcode aria-label="GitHub contributions per week over the last year"></div>
+              <div class="sub" data-repo>&nbsp;</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 02 work -->
+    <section class="section" id="work" aria-labelledby="work-h">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="eyebrow"><b>§ 02</b><span class="rule"></span>work</div><h2 class="h2" id="work-h">Things I <em>build</em></h2></div>
+          <p class="section-aside">Homa first. Then the rest, roughly newest to oldest.</p>
+        </div>
+        <article class="feature glass spot rv">
+          <span class="spot-border" aria-hidden="true"></span>
+          <div class="txt">
+            <div class="eyebrow">founder · 2026 – now · in optiMize</div>
+            <h3 class="h3"><em>Homa</em></h3>
+            <p class="lede">The supplement industry sells bottles. Homa shows the biology: every compound mapped to the pathway it acts on, the evidence behind each claim graded from public research, and interactions checked before anything goes in a stack. Mechanism, not marketing.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <a class="btn solid" href="https://homa.bio" target="_blank" rel="noopener">homa.bio <span class="arrow" aria-hidden="true">↗</span></a>
+              <a class="btn" href="https://homa.bio/blog" target="_blank" rel="noopener">the essays</a>
+            </div>
+            <div class="metrics">
+              <div><b class="num" data-count="2900" data-suffix="+">2,900+</b><span>compounds</span></div>
+              <div><b class="num" data-count="130000" data-suffix="+">130,000+</b><span>interactions</span></div>
+              <div><b class="num" data-homa-days>…</b><span>days building</span></div>
+            </div>
+          </div>
+          <div class="fig-stage" data-mini="homa" data-zoom="0.92"><div class="eyebrow">fig. 09 · supplement stack, open</div><canvas></canvas></div>
+        </article>
+        <div class="builds" data-builds></div>
+      </div>
+    </section>
+
+    <!-- 03 research -->
+    <section class="section" id="research" aria-labelledby="research-h">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="eyebrow"><b>§ 03</b><span class="rule"></span>research</div><h2 class="h2" id="research-h">Research, <em>mostly blood</em></h2></div>
+          <p class="section-aside">Pulled live from ORCID and Crossref. Versions of the same paper are merged into one entry.</p>
+        </div>
+        <div class="research">
+          <div class="labs glass rv" data-labs></div>
+          <div>
+            <ol class="bib" data-bib><li class="dim">Loading the bibliography…</li></ol>
+            <div class="sub-h">Presentations</div>
+            <ol class="bib" data-talks></ol>
+            <div class="sync" data-sync></div>
           </div>
         </div>
       </div>
-      <div class="contact-content-block" id="contact-content-block">
-        <div class="contact-scroll-area" id="contact-scroll-area"></div>
-      </div>
-      <div class="overview-content-block" id="overview-content-block">
-        <div class="overview-scroll-area" id="overview-scroll-area"></div>
-      </div>
-      <div class="work-content">
-        <div class="work-tabs">
-          <button class="work-tab is-active" data-target="#work-about" title="About me">
-            <span class="work-tab__glass-filter"></span>
-            <span class="work-tab__glass-overlay"></span>
-            <span class="work-tab__glass-specular"></span>
-            <span class="work-tab__label">About</span>
-          </button>
-          <button class="work-tab" data-target="#work-experience" title="My experience and skills">
-            <span class="work-tab__glass-filter"></span>
-            <span class="work-tab__glass-overlay"></span>
-            <span class="work-tab__glass-specular"></span>
-            <span class="work-tab__label">Experience</span>
-          </button>
-          <button class="work-tab" data-target="#work-search" title="Search and explore the site">
-            <span class="work-tab__glass-filter"></span>
-            <span class="work-tab__glass-overlay"></span>
-            <span class="work-tab__glass-specular"></span>
-            <span class="work-tab__label">Explore</span>
-          </button>
+    </section>
+
+    <!-- 04 writing -->
+    <section class="section" id="writing" aria-labelledby="writing-h">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="eyebrow"><b>§ 04</b><span class="rule"></span>writing</div><h2 class="h2" id="writing-h">Essays &amp; <em>notes</em></h2></div>
+          <div class="filters glass" role="group" aria-label="Filter writing" data-filters>
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" aria-pressed="true" data-src="all">all</button>
+            <button type="button" aria-pressed="false" data-src="homa">homa.bio</button>
+            <button type="button" aria-pressed="false" data-src="linkedin">linkedin</button>
+            <button type="button" aria-pressed="false" data-src="local">camr.one</button>
+          </div>
         </div>
-        <div class="work-sections">
-          <section id="work-about" class="work-section is-active">
-            <h3>About</h3>
-            <div class="Typewriter" data-testid="typewriter-wrapper">
-              <span class="Typewriter__wrapper" id="about-typewriter" data-text="I like science, skiing, and cooking.">I like science, skiing, and cooking.</span>
-              <span class="Typewriter__cursor" id="about-typewriter-cursor" aria-hidden="true">|</span>
-            </div>
-            <div class="about-stack glassy">
-              <div class="about-row">
-                <div class="about-logo glassy invert-dark">
-                  <img src="/photos/homa-logo.svg" alt="Homa logo">
-                </div>
-                <div class="about-current-text glassy">
-                  <div class="about-current-title">I'm currently working at <strong>Homa</strong></div>
-                  <div class="about-current-sub">Founder · <a href="https://homa.bio" target="_blank" rel="noopener">homa.bio</a></div>
-                  <div class="about-current-body">The supplement industry sells you bottles; Homa shows you the biology. We map every compound to the pathway it acts on, grade the evidence behind each claim from public biomedical research, and check how compounds interact — then turn that into a personalized protocol. Mechanism, not marketing. I've been building it for <strong><span id="days-since-current-role"></span> days</strong>. <a href="https://www.linkedin.com/company/homabiology/" target="_blank" rel="noopener">More about the company</a>.</div>
-                </div>
-              </div>
-              <div class="about-row discord-row" id="discord-row">
-                <div class="about-logo glassy">
-                  <div class="presence-art-wrap" id="discord-art-wrap">
-                    <div class="presence-cover">
-                      <img id="discord-art" src="/photos/discord-idle.png" alt="Current activity artwork" />
-                    </div>
-                    <div class="presence-vinyl" aria-hidden="true">
-                      <div class="presence-vinyl-label">
-                        <img id="discord-vinyl-art" src="/photos/discord-idle.png" alt="" />
-                      </div>
-                      <div class="presence-vinyl-hole"></div>
-                    </div>
-                  </div>
-                  <div class="presence-vinyl-meta" id="discord-vinyl-meta" hidden>
-                    <div class="presence-vinyl-song" id="discord-vinyl-song"></div>
-                    <div class="presence-vinyl-artist" id="discord-vinyl-artist"></div>
-                  </div>
-                </div>
-                <div class="about-current-text glassy" id="discord-presence-card" aria-live="polite">
-                  <div class="presence-head">
-                    <div class="presence-title">What I'm doing at this moment</div>
-                    <div class="presence-status-wrap">
-                      <span class="presence-dot status-offline" id="discord-status-dot" aria-hidden="true"></span>
-                      <span id="discord-status-text">Connecting...</span>
-                    </div>
-                  </div>
-                  <div class="presence-copy">
-                    <div class="presence-main" id="discord-main">Waiting for presence updates.</div>
-                    <div class="presence-sub" id="discord-sub"></div>
-                    <div class="presence-progress" id="discord-progress-wrap" hidden>
-                      <div class="presence-progress-times">
-                        <span id="discord-progress-current">0:00</span>
-                        <span id="discord-progress-total">0:00</span>
-                      </div>
-                      <div class="presence-progress-track">
-                        <div class="presence-progress-fill" id="discord-progress-bar"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section id="work-experience" class="work-section">
-            <h3>Experience</h3>
-            <div class="htl-wrap">
-              <div class="htl-track" id="htl-track"></div>
-            </div>
-            <div class="htl-detail glassy" id="htl-detail"></div>
-            <div class="exp-coding-section">
-              <div class="doc-banner-row">
-                <a href="/photos/Resume.pdf" target="_blank" rel="noopener" class="resume-banner glassy">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                  View My Resume
-                </a>
-                <a href="/photos/CV.pdf" target="_blank" rel="noopener" class="resume-banner glassy" title="Full academic CV">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="16" y2="11"/></svg>
-                  View My CV
-                </a>
-              </div>
+        <ul class="posts" data-posts></ul>
+        <div class="more"><button class="btn small" type="button" data-more hidden>show all</button></div>
+      </div>
+      <div class="peek glass" data-peek aria-hidden="true"><canvas></canvas><div class="cap" data-peek-cap></div></div>
+    </section>
 
-              <h4 class="exp-section-label">Tech Stack</h4>
-              <div class="tech-logos">
-                <a href="https://developer.mozilla.org/en-US/docs/Web/HTML" target="_blank" rel="noopener" title="HTML" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/3/38/HTML5_Badge.svg" alt="HTML"></a>
-                <a href="https://developer.mozilla.org/en-US/docs/Web/CSS" target="_blank" rel="noopener" title="CSS" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/6/62/CSS3_logo.svg" alt="CSS"></a>
-                <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank" rel="noopener" title="JavaScript" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt="JavaScript"></a>
-                <a href="https://react.dev" target="_blank" rel="noopener" title="React" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg" alt="React"></a>
-                <a href="https://nextjs.org" target="_blank" rel="noopener" title="Next.js" class="tech-logo-item invert-dark"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/nextjs/nextjs-original.svg" alt="Next.js"></a>
-                <a href="https://supabase.com" target="_blank" rel="noopener" title="Supabase" class="tech-logo-item"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" alt="Supabase"></a>
-                <a href="https://figma.com" target="_blank" rel="noopener" title="Figma" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/3/33/Figma-logo.svg" alt="Figma"></a>
-                <a href="https://wordpress.org" target="_blank" rel="noopener" title="WordPress" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/9/98/WordPress_blue_logo.svg" alt="WordPress"></a>
-                <a href="https://www.python.org" target="_blank" rel="noopener" title="Python" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/c/c3/Python-logo-notext.svg" alt="Python"></a>
-                <a href="https://www.r-project.org" target="_blank" rel="noopener" title="R" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/1/1b/R_logo.svg" alt="R"></a>
-                <a href="https://www.php.net" target="_blank" rel="noopener" title="PHP" class="tech-logo-item"><img src="data:image/svg+xml;utf8,<svg width='32' height='32' viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'><circle cx='16' cy='16' r='14' fill='%238892BF'/><path d='M14.4392 10H16.1192L15.6444 12.5242H17.154C17.9819 12.5419 18.5986 12.7269 19.0045 13.0793C19.4184 13.4316 19.5402 14.1014 19.3698 15.0881L18.5541 19.4889H16.8497L17.6288 15.2863C17.7099 14.8457 17.6856 14.533 17.5558 14.348C17.426 14.163 17.146 14.0705 16.7158 14.0705L15.3644 14.0573L14.3661 19.4889H12.6861L14.4392 10Z' fill='white'/><path fill-rule='evenodd' clip-rule='evenodd' d='M6.74092 12.5243H10.0036C10.9612 12.533 11.6552 12.8327 12.0854 13.4229C12.5156 14.0132 12.6576 14.8193 12.5115 15.8414C12.4548 16.3085 12.3289 16.7665 12.1341 17.2159C11.9474 17.6652 11.6878 18.0704 11.355 18.4317C10.9491 18.8898 10.5149 19.1805 10.0523 19.304C9.58969 19.4274 9.11076 19.489 8.61575 19.489H7.15484L6.69222 22H5L6.74092 12.5243ZM7.43485 17.9956L8.16287 14.0441H8.40879C8.49815 14.0441 8.5914 14.0396 8.6888 14.0309C9.33817 14.0221 9.87774 14.0882 10.308 14.2291C10.7462 14.37 10.8923 14.9031 10.7462 15.8282C10.5678 16.9296 10.2186 17.5727 9.69926 17.7577C9.1799 17.934 8.53053 18.0176 7.75138 18.0088H7.58094C7.53224 18.0088 7.48355 18.0043 7.43485 17.9956Z' fill='white'/><path fill-rule='evenodd' clip-rule='evenodd' d='M24.4365 12.5243H21.1738L19.4329 22H21.1251L21.5878 19.489H23.0487C23.5437 19.489 24.0226 19.4274 24.4852 19.304C24.9479 19.1805 25.382 18.8898 25.7879 18.4317C26.1207 18.0704 26.3803 17.6652 26.567 17.2159C26.7618 16.7665 26.8877 16.3085 26.9444 15.8414C27.0905 14.8193 26.9486 14.0132 26.5183 13.4229C26.0881 12.8327 25.3942 12.533 24.4365 12.5243ZM22.5958 14.0441L21.8678 17.9956C21.9165 18.0043 21.9652 18.0088 22.0139 18.0088H22.1843C22.9635 18.0176 23.6128 17.934 24.1322 17.7577C24.6515 17.5727 25.0007 16.9296 25.1792 15.8282C25.3253 14.9031 25.1792 14.37 24.7409 14.2291C24.3107 14.0882 23.7711 14.0221 23.1217 14.0309C23.0243 14.0396 22.9311 14.0441 22.8417 14.0441H22.5958Z' fill='white'/></svg>" alt="PHP"></a>
-                <a href="https://www.mongodb.com" target="_blank" rel="noopener" title="MongoDB" class="tech-logo-item"><img src="/photos/MongoDB.svg" alt="MongoDB"></a>
-                <a href="https://git-scm.com" target="_blank" rel="noopener" title="Git" class="tech-logo-item"><img src="https://git-scm.com/images/logos/downloads/Git-Icon-1788C.svg" alt="Git"></a>
-                <a href="https://github.com" target="_blank" rel="noopener" title="GitHub" class="tech-logo-item invert-dark"><img src="https://upload.wikimedia.org/wikipedia/commons/9/91/Octicons-mark-github.svg" alt="GitHub"></a>
-                <a href="https://www.npmjs.com" target="_blank" rel="noopener" title="npm" class="tech-logo-item"><img src="https://upload.wikimedia.org/wikipedia/commons/d/db/Npm-logo.svg" alt="npm"></a>
-                <a href="https://vercel.com" target="_blank" rel="noopener" title="Vercel" class="tech-logo-item invert-dark"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vercel/vercel-original.svg" alt="Vercel"></a>
-                <a href="https://www.cloudflare.com" target="_blank" rel="noopener" title="Cloudflare" class="tech-logo-item"><img src="https://r2.e-z.host/2082d908-7c65-4fc3-b02a-5f50f9141543/me2uv8xk95n010sdwz.png" alt="Cloudflare"></a>
-                <a href="https://code.visualstudio.com" target="_blank" rel="noopener" title="VS Code" class="tech-logo-item"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vscode/vscode-original.svg" alt="VS Code"></a>
-                <a href="https://www.autohotkey.com" target="_blank" rel="noopener" title="AutoHotkey" class="tech-logo-item"><img src="https://raw.githubusercontent.com/Ixiko/AHK-Forum/master/images/AHK%20main%20icon.png" alt="AutoHotkey"></a>
-              </div>
-
-              <h4 class="exp-section-label">Awards</h4>
-              <div class="exp-card-list">
-                <a href="https://static.wixstatic.com/media/3f4d08_fa565fb9ffad4082b66456cffdf48500~mv2.jpg/v1/fill/w_1175,h_1519,al_c,q_85,enc_avif,quality_auto/USMDO2025_2_2.jpg" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Silver Medalist — US Medicine &amp; Disease Olympiad</span>
-                    <span class="exp-item-issuer">USMDO · Aug 2025 · Top 15% of 1,318 participants · 150/160</span>
-                  </div>
-                  <span class="exp-row-link" aria-label="View rankings">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                  </span>
-                </a>
-                <a href="https://edgeesmeralda2025.substack.com/p/announcing-our-first-inflection-grantees" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Inflection Grant Recipient</span>
-                    <span class="exp-item-issuer">Edge City &amp; Long Journey Ventures · Jun 2025 · 1 of 5 from 350+ applicants</span>
-                  </div>
-                  <span class="exp-row-link" aria-label="View announcement">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                  </span>
-                </a>
-                <div class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Certificate of Presentation — MOASC 2026</span>
-                    <span class="exp-item-issuer">Oncology Leadership &amp; Research Summit · Mar 2026 · One of three high school students presenting</span>
-                  </div>
-                </div>
-                <div class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">4th in California — Technology Student Association</span>
-                    <span class="exp-item-issuer">TSA · Feb 2025 · 1st at PVPHS</span>
-                  </div>
-                </div>
-              </div>
-
-              <h4 class="exp-section-label">Certifications</h4>
-              <div class="exp-card-list">
-                <div class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Certificate Member</span>
-                    <span class="exp-item-issuer">American Federation for Medical Research · 2026</span>
-                  </div>
-                </div>
-                <a href="https://camr.one/photos/cert.pdf" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Biology Program</span>
-                    <span class="exp-item-issuer">Science Mentorship Institute · Jun 2025</span>
-                  </div>
-                  <span class="exp-row-link"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
-                </a>
-                <a href="https://credsverse.com/credentials/2fb3b952-2741-46f3-8659-fef7872c36ff" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Research Foundations Program</span>
-                    <span class="exp-item-issuer">Non-Trivial · May 2025</span>
-                  </div>
-                  <span class="exp-row-link"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
-                </a>
-                <a href="https://courses.edx.org/certificates/8b2736ee4f9c4323bb64f5355342e3a9" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">Statistics and R</span>
-                    <span class="exp-item-issuer">HarvardX · May 2025</span>
-                  </div>
-                  <span class="exp-row-link"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
-                </a>
-                <a href="https://www.redcross.org/take-a-class/qrCode?certnumber=01SALFE" target="_blank" rel="noopener" class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">First Aid / CPR / AED</span>
-                    <span class="exp-item-issuer">American Red Cross · Mar 2025 · Exp. Mar 2027</span>
-                  </div>
-                  <span class="exp-row-link"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
-                </a>
-                <div class="exp-row glassy">
-                  <div class="exp-row-body">
-                    <span class="exp-item-title">1st Poom Black Belt in Taekwondo</span>
-                    <span class="exp-item-issuer">Kukkiwon · Mar 2022</span>
-                  </div>
-                </div>
-              </div>
+    <!-- 05 resume -->
+    <section class="section" id="resume" aria-labelledby="resume-h">
+      <div class="wrap">
+        <div class="teaser glass rv">
+          <div class="txt">
+            <div class="eyebrow"><b>§ 05</b> · resume</div>
+            <h2 class="h2" id="resume-h">The resume, <em>interactive</em></h2>
+            <p class="lede">The PDF lives in Google Drive, so it is always the current version. The interactive version turns every role into a specimen you can scroll through.</p>
+            <div class="acts">
+              <a class="btn solid" href="/resume">Open the interactive resume <span class="arrow" aria-hidden="true">→</span></a>
+              <a class="btn" href="https://drive.google.com/file/d/1bA9wvTvijX-1a-AKlKjlBSv7kB_Fle-W/view" target="_blank" rel="noopener" data-resume-pdf>PDF on Drive <span class="arrow" aria-hidden="true">↗</span></a>
             </div>
-          </section>
-          <section id="work-search" class="work-section">
-            <div class="search-container">
-              <div class="search-bar glassy">
-                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" class="search-input" id="search-input" placeholder="What do you want to see?" autocomplete="off" spellcheck="false" title="Search for pages, tools, and content on this site" />
-              </div>
-              <div class="search-results" id="search-results"></div>
-            </div>
-          </section>
-          <section id="work-paste" class="work-section" aria-live="polite">
-            <h3>Paste</h3>
-            <p class="paste-status-text" data-paste-status>Draft</p>
-            <textarea
-              class="paste-textarea glassy"
-              data-paste-content
-              placeholder="Paste whatever text you want here..."
-              spellcheck="false"
-            ></textarea>
-            <div class="paste-actions">
-              <select class="glassy paste-expiry" data-paste-expiry>
-                <option value="1h">1 Hour</option>
-                <option value="1d" selected>1 Day</option>
-                <option value="7d">1 Week</option>
-                <option value="30d">1 Month</option>
-                <option value="never">Never</option>
-              </select>
-              <button class="glassy" type="button" data-paste-save title="Save this paste and generate a link">Save Paste</button>
-              <button class="glassy" type="button" data-paste-copy disabled title="Copy the shareable link to clipboard">Copy Link</button>
-            </div>
-          </section>
-          <section id="work-upload" class="work-section" aria-live="polite">
-            <h3>Upload</h3>
-            <p class="upload-status-text" data-upload-status>Drop an image or click to select</p>
-            <div class="upload-dropzone glassy" data-upload-dropzone title="Click or drag an image here to upload">
-              <svg class="upload-dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <div class="upload-dropzone-text"><strong>Click to select</strong> or drag & drop</div>
-              <div class="upload-dropzone-sub">PNG, JPG, WEBP, GIF up to 10MB — expires in 1 hour</div>
-            </div>
-            <input type="file" class="upload-file-input" data-upload-input accept="image/png,image/jpeg,image/webp,image/gif" />
-            <div class="upload-preview" data-upload-preview>
-              <img class="upload-preview-img" data-upload-preview-img alt="Preview" />
-              <div class="upload-preview-info" data-upload-preview-info></div>
-            </div>
-            <div class="upload-progress" data-upload-progress>
-              <div class="upload-progress-track">
-                <div class="upload-progress-fill" data-upload-progress-fill></div>
-              </div>
-            </div>
-            <div class="upload-result" data-upload-result>
-              <div class="upload-result-row">
-                <span class="upload-result-label">Image</span>
-                <span class="upload-result-url" data-upload-image-url></span>
-                <button class="glassy upload-result-copy" data-upload-copy-image type="button" title="Copy image URL to clipboard">Copy</button>
-              </div>
-              <div class="upload-result-row">
-                <span class="upload-result-label">Delete</span>
-                <span class="upload-result-url" data-upload-delete-url></span>
-                <button class="glassy upload-result-copy" data-upload-copy-delete type="button" title="Copy deletion URL to clipboard">Copy</button>
-              </div>
-            </div>
-            <div class="upload-actions">
-              <button class="glassy" type="button" data-upload-copylink disabled title="Copy the shareable link to clipboard">Copy Link</button>
-              <button class="glassy" type="button" data-upload-reset title="Clear and upload a new image">Reset</button>
-            </div>
-          </section>
+          </div>
+          <div class="mini-line" data-moments>
+            <div class="axis"></div>
+            <div class="label" data-moment-label>Hover the dots. <b>2021 → 2027</b></div>
+          </div>
         </div>
+      </div>
+    </section>
+
+    <!-- 06 guestbook -->
+    <section class="section" id="guestbook" aria-labelledby="gb-h">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="eyebrow"><b>§ 06</b><span class="rule"></span>guestbook</div><h2 class="h2" id="gb-h">Leave a <em>note</em></h2></div>
+          <p class="section-aside">Plain text, no links. Keep it kind: my research supervisors read this too.</p>
+        </div>
+        <div class="gb">
+          <div>
+            <div class="reacts" data-reacts role="group" aria-label="Reactions"></div>
+            <form class="form glass" data-gb-form novalidate>
+              <div class="field-row"><label for="gb-name">name</label><input class="inp" id="gb-name" name="name" maxlength="32" autocomplete="nickname" placeholder="anonymous"></div>
+              <div class="field-row"><label for="gb-body">note</label><textarea class="inp" id="gb-body" name="body" maxlength="400" required placeholder="say something nice, or something true"></textarea></div>
+              <div class="hp" aria-hidden="true"><label>website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+              <div class="row"><span class="hint" data-gb-hint>0 / 400</span><button class="btn solid" type="submit">sign the book <span class="arrow" aria-hidden="true">→</span></button></div>
+            </form>
+          </div>
+          <ul class="notes" data-notes aria-live="polite"><li class="empty">Opening the book…</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 07 contact + colophon -->
+    <footer class="contact" id="contact">
+      <div class="wrap">
+        <div class="hello">
+          <div class="eyebrow"><b>§ 07</b> · contact</div>
+          <button class="email" type="button" data-copy-email aria-label="Copy email address camron@camr.one">camron<em>@</em>camr.one<span class="copy-hint">click to copy</span></button>
+          <div class="socials" data-socials></div>
+        </div>
+
+        <div class="whereabouts glass rv">
+          <div class="whereabouts-head"><span class="eyebrow">where we are · natural earth, drawn in characters</span><span class="eyebrow" data-dist>&nbsp;</span></div>
+          <canvas data-map aria-label="An ASCII map showing Ann Arbor, Palos Verdes, and roughly where you are"></canvas>
+          <div class="legend"><span><i class="pin you"></i>you, roughly</span><span><i class="pin aa"></i>Ann Arbor, school</span><span><i class="pin pv"></i>Palos Verdes, home</span></div>
+        </div>
+
+        <div class="instr" aria-label="Site instruments">
+          <div><span class="k">total views</span><span class="v num"><number-flow data-i-views>…</number-flow></span><span class="s">every page load, minus refresh spam</span></div>
+          <div><span class="k">people</span><span class="v num"><number-flow data-i-uniques>…</number-flow></span><span class="s">unique visitors, counted by a salted hash</span></div>
+          <div><span class="k">you are</span><span class="v num" data-i-you>…</span><span class="s">assigned the first time your network showed up</span></div>
+          <div><span class="k">here right now</span><span class="v num" data-i-here>1</span><span class="s" data-i-here-s>just you, for now</span></div>
+          <div><span class="k">specimens found</span><span class="v num" data-i-seen>0<small>/31</small></span><span class="s">click specimens in the field to catalogue them</span></div>
+          <div><span class="k">time here</span><span class="v num" data-i-time>0:00</span><span class="s">not tracked anywhere but this tab</span></div>
+          <div class="wide"><span class="k">last deploy</span><span class="v num" data-i-deploy style="font-size:22px">…</span><span class="s" data-i-deploy-s>&nbsp;</span></div>
+        </div>
+
+        <div class="colophon">
+          <div><h4>Colophon</h4>Set in Instrument Serif, Geist, Geist Mono and Geist Pixel. The field is a character-cell renderer I wrote for this site: 31 procedural specimens, lit by your cursor. Glass is real backdrop blur over it.</div>
+          <div><h4>Plumbing</h4>A Cloudflare Worker with one Durable Object that knows who is here, counts visits by salted hash, and keeps the guestbook. Publications sync from ORCID, essays from homa.bio. No trackers, no cookies.</div>
+          <div><h4>Owed to</h4><a href="https://ewan.my" target="_blank" rel="noopener">ewan.my</a> for the idea that a personal site can be a garden, <a href="https://pursurer.github.io/ascii-koi/" target="_blank" rel="noopener">ascii-koi</a> and <a href="https://www.pocketstudio.design/ascii-animals-app" target="_blank" rel="noopener">pocketstudio</a> for showing what text cells can do. Tools live at <a href="/tools">/tools</a>.</div>
+        </div>
+        <div class="foot-line"><span>© 2026 Camron Farjami</span><span>Ann Arbor <span data-foot-aa>--:--</span> · Palos Verdes <span data-foot-pv>--:--</span></span><span><button type="button" class="link" data-palette-open>⌘K for everything</button></span></div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- story card -->
+  <div class="story glass" data-story role="dialog" aria-modal="false" aria-labelledby="story-title" hidden>
+    <div class="stage"><canvas data-story-canvas></canvas><div class="eyebrow fig" data-story-fig>fig. 00</div><button class="icon-btn close" type="button" data-story-close aria-label="Close story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="body">
+      <div class="eyebrow" data-story-topic>topic</div>
+      <h2 class="title"><span class="sr-only" id="story-title" data-story-title-sr>Story</span><span aria-hidden="true" data-story-title>Title</span></h2>
+      <div class="spec" data-story-spec>specimen</div>
+      <p class="text" data-story-text></p>
+      <div class="links" data-story-links></div>
+    </div>
+    <div class="foot">
+      <span class="count" data-story-count>catalogued <b>0</b>/31</span>
+      <div class="nav">
+        <button class="icon-btn" type="button" data-story-prev aria-label="Previous story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="icon-btn" type="button" data-story-next aria-label="Next story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast">Copied to clipboard</div>
-
-  <!-- 404 View -->
-  <div id="not-found-view" class="view">
-    <canvas id="snow"></canvas>
-    <figure class="sad-mac-container">
-      <div class="sad-mac"></div>
-      <figcaption>
-        <span class="sr-text">Error 404: Not Found</span>
-        <span class="e"></span>
-        <span class="r"></span>
-        <span class="r"></span>
-        <span class="o"></span>
-        <span class="r"></span>
-        <span class="_4"></span>
-        <span class="_0"></span>
-        <span class="_4"></span>
-        <span class="n"></span>
-        <span class="o"></span>
-        <span class="t"></span>
-        <span class="f"></span>
-        <span class="o"></span>
-        <span class="u"></span>
-        <span class="n"></span>
-        <span class="d"></span>
-      </figcaption>
-    </figure>
-    <a href="/" class="home-return-btn glassy">Return Home</a>
-  </div>
-
-  <div id="blog-view" class="view">
-    <div class="blog-panel" role="article" id="blog-content">
-      <h1>Loading blog…</h1>
-      <p>Please wait while we pull in the latest post.</p>
+  <!-- command palette -->
+  <div class="palette" data-palette hidden role="dialog" aria-modal="true" aria-label="Command menu">
+    <div class="box glass">
+      <div class="in"><span class="kbd">⌘K</span><input type="text" data-palette-input placeholder="Jump to a section, a specimen, an essay…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list"></div>
+      <div class="list" id="palette-list" role="listbox" tabindex="-1" aria-label="Results" data-palette-list></div>
+      <div class="foot"><span>↑↓ move</span><span>↵ open</span><span>esc close</span></div>
     </div>
   </div>
 
-  <!-- Application modules; deferred and ordered by dependency. -->
-  <script defer src="/js/config.js"></script>
-  <script defer src="/paste/script.js"></script>
-  <script defer src="/upload/script.js"></script>
-  <script defer src="/js/background.js"></script>
-  <script defer src="/js/state.js"></script>
-  <script defer src="/js/router.js"></script>
-  <script defer src="/js/presence.js"></script>
-  <script defer src="/js/timeline.js"></script>
-  <script defer src="/js/globe.js"></script>
-  <script defer src="/js/explore.js"></script>
-  <script defer src="/js/pages.js"></script>
-  <script defer src="/js/app.js"></script>
-  <script defer src="/js/scenes.js"></script>
+  <div class="cursor" data-cursor aria-hidden="true"><div class="cross"></div><div class="box"><i></i><i></i><i></i><i></i></div><div class="read" data-cursor-read></div></div>
+  <div class="toast glass" data-toast role="status"></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="liquid-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.007 0.011" numOctaves="2" seed="11" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="2" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <script defer src="/assets/vendor/gsap.min.js"></script>
+  <script defer src="/assets/vendor/ScrollTrigger.min.js"></script>
+  <script defer src="/assets/vendor/SplitText.min.js"></script>
+  <script defer src="/assets/vendor/lenis.min.js"></script>
+  <script type="importmap">{ "imports": { "esm-env": "/assets/vendor/esm-env.js" } }</script>
+  <script type="module" src="/assets/js/pages/home.js"></script>
 </body>
 </html>

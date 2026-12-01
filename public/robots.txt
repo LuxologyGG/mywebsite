@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /tools
+Disallow: /paste/
+Disallow: /dadtest/
+
+Sitemap: https://camr.one/sitemap.xml

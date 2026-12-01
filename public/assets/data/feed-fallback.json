@@ -1,0 +1,322 @@
+{
+ "updatedAt": "2026-12-01T17:30:00Z",
+ "publications": [
+  {
+   "id": "doi:10.1016/j.retram.2026.103615",
+   "title": "Post-Transplant Lineage Transformation to Blastic Plasmacytoid Dendritic Cell Neoplasm in Advanced Systemic Mastocytosis with Associated CMML: A Case Report",
+   "venue": "Current Research in Translational Medicine",
+   "year": 2026,
+   "month": 10,
+   "type": "case-report",
+   "doi": "10.1016/j.retram.2026.103615",
+   "url": "https://doi.org/10.1016/j.retram.2026.103615",
+   "authors": [
+    "Omar Khaled",
+    "Alexander Woodman",
+    "Camron Farjami",
+    "Zachary Goldstein",
+    "Eric Leon Tam",
+    "Karrune Woan",
+    "Preet Chaudhary",
+    "Amir Ali",
+    "Imran S Siddiqi",
+    "George Yaghmour"
+   ],
+   "role": "co-author",
+   "versions": [],
+   "source": [
+    "manual"
+   ]
+  },
+  {
+   "id": "doi:10.53876/001a.129757",
+   "title": "Altered Mental Status and Prolonged Hyperammonemia Associated with Inotuzumab Ozogamicin and Proposed Calicheamicin Syndrome: A Case Report",
+   "venue": "International Journal of Cancer Care and Delivery",
+   "year": 2026,
+   "month": 9,
+   "type": "abstract",
+   "doi": "10.53876/001a.129757",
+   "url": "https://doi.org/10.53876/001a.129757",
+   "authors": [
+    "Camron Farjami",
+    "Derek Tai",
+    "Mojtaba Akhtari"
+   ],
+   "role": "first author",
+   "versions": [],
+   "source": [
+    "crossref",
+    "manual"
+   ]
+  },
+  {
+   "id": "doi:10.3390/hematolrep18040060",
+   "title": "A Narrative Review of Zinc Deficiency-Associated Anemia",
+   "venue": "Hematology Reports",
+   "year": 2026,
+   "month": 8,
+   "type": "journal-article",
+   "doi": "10.3390/hematolrep18040060",
+   "url": "https://doi.org/10.3390/hematolrep18040060",
+   "authors": [],
+   "role": null,
+   "versions": [
+    {
+     "label": "Preprint, Preprints.org",
+     "doi": "10.20944/preprints202606.0210.v1",
+     "url": "https://doi.org/10.20944/preprints202606.0210.v1",
+     "year": 2026
+    }
+   ],
+   "source": [
+    "orcid",
+    "crossref"
+   ]
+  },
+  {
+   "id": "doi:10.22541/au.176790892.25599810/v1",
+   "title": "Living Machines: The Potential of ABBMs for Precision Oncology",
+   "venue": "Authorea (preprint)",
+   "year": 2026,
+   "month": 1,
+   "type": "preprint",
+   "doi": "10.22541/au.176790892.25599810/v1",
+   "url": "https://doi.org/10.22541/au.176790892.25599810/v1",
+   "authors": [
+    "Camron Farjami"
+   ],
+   "role": "sole author",
+   "versions": [
+    {
+     "label": "figshare",
+     "doi": "10.6084/m9.figshare.29896883",
+     "url": "https://doi.org/10.6084/m9.figshare.29896883",
+     "year": 2025
+    },
+    {
+     "label": "Authorea, first version",
+     "doi": "10.22541/au.175519282.29478875/v1",
+     "url": "https://doi.org/10.22541/au.175519282.29478875/v1",
+     "year": 2025
+    }
+   ],
+   "source": [
+    "orcid",
+    "crossref"
+   ]
+  },
+  {
+   "id": "manual:manganese",
+   "title": "More than a Trace: Manganese Deficiency as an Under-Recognized Cause of Chronic Anemia",
+   "venue": "Case report",
+   "year": 2025,
+   "month": null,
+   "type": "case-report",
+   "doi": null,
+   "url": null,
+   "authors": [],
+   "role": null,
+   "versions": [],
+   "source": [
+    "manual"
+   ]
+  },
+  {
+   "id": "manual:wmrc-2027",
+   "title": "Dexamethasone Potentiates the Efficacy of Anti-CD38 Monoclonal Antibodies, Daratumumab in Multiple Myeloma: A Mechanistic and Focus Literature Review",
+   "venue": "Western Medical Research Conference, Carmel, CA · accepted oral presentation",
+   "year": 2027,
+   "month": 1,
+   "type": "presentation",
+   "doi": null,
+   "url": null,
+   "authors": [],
+   "role": "co-author",
+   "versions": [],
+   "source": [
+    "manual"
+   ]
+  },
+  {
+   "id": "manual:moasc-2026",
+   "title": "Intensive Combination Immuno-Chemotherapy in a Bedbound Patient With High Disease Burden Multiple Myeloma",
+   "venue": "MOASC 2026 Oncology Leadership & Research Summit · poster",
+   "year": 2026,
+   "month": null,
+   "type": "presentation",
+   "doi": null,
+   "url": null,
+   "authors": [],
+   "role": null,
+   "versions": [],
+   "source": [
+    "manual"
+   ]
+  }
+ ],
+ "writing": [
+  {
+   "id": "homa:not-even-a-kind-word",
+   "title": "Not Even a Kind Word: Reading “The Myth of Sisyphus” from the Basement of Omelas",
+   "desc": "On Ursula K. Le Guin’s “The Ones Who Walk Away from Omelas” and Albert Camus’s “The Myth of Sisyphus”",
+   "date": "2026-11-10",
+   "url": "https://homa.bio/blog/not-even-a-kind-word",
+   "source": "homa",
+   "words": 2850,
+   "readMins": 13,
+   "citations": 4,
+   "image": "https://homa.bio/blog/not-even-a-kind-word/og.jpg"
+  },
+  {
+   "id": "homa:was-consciousness-a-misstep",
+   "title": "Was Consciousness a Misstep?",
+   "desc": "A creature that could not see the drop could not choose which way to climb.",
+   "date": "2026-10-25",
+   "url": "https://homa.bio/blog/was-consciousness-a-misstep",
+   "source": "homa",
+   "words": 5065,
+   "readMins": 23,
+   "citations": 12,
+   "image": "https://homa.bio/blog/was-consciousness-a-misstep/og.jpg"
+  },
+  {
+   "id": "homa:the-superiority-of-humanity-and-the-inherency-of-its-depravity",
+   "title": "The Superiority of Humanity and the Inherency of Its Depravity",
+   "desc": "It is the same cognitive ability that allows us to create a collateralized debt obligation that also allows us to create something more sinister.",
+   "date": "2026-09-24",
+   "url": "https://homa.bio/blog/the-superiority-of-humanity-and-the-inherency-of-its-depravity",
+   "source": "homa",
+   "words": 2230,
+   "readMins": 10,
+   "citations": 3,
+   "image": "https://homa.bio/blog/the-superiority-of-humanity-and-the-inherency-of-its-depravity/og.jpg"
+  },
+  {
+   "id": "homa:whats-wrong-with-wanting-to-live-forever",
+   "title": "What's Wrong With Wanting to Live Forever?",
+   "desc": "Wanting more healthy years is reasonable. Selling those years on evidence that has never been tested on humans is not.",
+   "date": "2026-09-19",
+   "url": "https://homa.bio/blog/whats-wrong-with-wanting-to-live-forever",
+   "source": "homa",
+   "words": 1578,
+   "readMins": 7,
+   "citations": 6,
+   "image": "https://homa.bio/blog/whats-wrong-with-wanting-to-live-forever/og.jpg"
+  },
+  {
+   "id": "homa:the-120-year-old-freshman",
+   "title": "The 120-Year-Old Freshman",
+   "desc": "The most interesting thing about the 120-year-old freshman was never her age. It is the fact that she still wants to understand something and has let that want reorganize her life.",
+   "date": "2026-09-03",
+   "url": "https://homa.bio/blog/the-120-year-old-freshman",
+   "source": "homa",
+   "words": 1110,
+   "readMins": 5,
+   "citations": 5,
+   "image": "https://homa.bio/blog/the-120-year-old-freshman/og.jpg"
+  },
+  {
+   "id": "homa:should-we-abolish-suffering",
+   "title": "Should We Abolish Suffering?",
+   "desc": "The responsible ambition sits somewhere between permanent sedation and romanticized pain.",
+   "date": "2026-07-21",
+   "url": "https://homa.bio/blog/should-we-abolish-suffering",
+   "source": "homa",
+   "words": 1197,
+   "readMins": 6,
+   "citations": 5,
+   "image": "https://homa.bio/blog/should-we-abolish-suffering/og.jpg"
+  },
+  {
+   "id": "homa:the-wireheading-problem",
+   "title": "The Wireheading Problem",
+   "desc": "There is a clear case to be made that feeling good belongs in a fulfilling life. But feeling good as a substitute for all else deserves suspicion.",
+   "date": "2026-05-06",
+   "url": "https://homa.bio/blog/the-wireheading-problem",
+   "source": "homa",
+   "words": 1243,
+   "readMins": 6,
+   "citations": 5,
+   "image": "https://homa.bio/blog/the-wireheading-problem/og.jpg"
+  },
+  {
+   "id": "local:heidegger",
+   "title": "A Heideggerian Reading of Clavicular",
+   "desc": "An interpretation revealing the tension between authentic self-creation and conformity to shared aesthetic norms.",
+   "date": "2026-03-01",
+   "url": null,
+   "source": "local",
+   "words": null,
+   "readMins": null,
+   "citations": null,
+   "image": null
+  },
+  {
+   "id": "homa:healthspan-is-the-better-question",
+   "title": "Healthspan Is the Better Question",
+   "desc": "Picture the success of longevity research not as a record-breaking photograph of a supercentenarian, but as an ordinary day you would otherwise have lost.",
+   "date": "2026-02-17",
+   "url": "https://homa.bio/blog/healthspan-is-the-better-question",
+   "source": "homa",
+   "words": 1167,
+   "readMins": 6,
+   "citations": 8,
+   "image": "https://homa.bio/blog/healthspan-is-the-better-question/og.jpg"
+  },
+  {
+   "id": "local:algae",
+   "title": "Living Machines: The Potential of ABBMs for Precision Oncology",
+   "desc": "Why algae-based biohybrid microrobots might reach the hypoxic tumor cores that drugs miss.",
+   "date": "2026-01-08",
+   "url": "/Blog/algae/",
+   "source": "local",
+   "words": null,
+   "readMins": null,
+   "citations": null,
+   "image": null
+  },
+  {
+   "id": "homa:would-you-still-be-you-at-500",
+   "title": "Would You Still Be You at 500?",
+   "desc": "At 500, the surprise might not be so much how little you resemble your younger self. Perhaps it's how much room there turned out to be.",
+   "date": "2025-12-02",
+   "url": "https://homa.bio/blog/would-you-still-be-you-at-500",
+   "source": "homa",
+   "words": 1220,
+   "readMins": 6,
+   "citations": 5,
+   "image": "https://homa.bio/blog/would-you-still-be-you-at-500/og.jpg"
+  },
+  {
+   "id": "homa:would-mind-uploading-save-you-or-copy-you",
+   "title": "Would Mind Uploading Save You, or Copy You?",
+   "desc": "The question is not only whether something might awaken one day and sincerely assert that it was you. It is what would warrant believing this awakening would be your own.",
+   "date": "2025-08-27",
+   "url": "https://homa.bio/blog/would-mind-uploading-save-you-or-copy-you",
+   "source": "homa",
+   "words": 1275,
+   "readMins": 6,
+   "citations": 6,
+   "image": "https://homa.bio/blog/would-mind-uploading-save-you-or-copy-you/og.jpg"
+  },
+  {
+   "id": "homa:natural-is-not-an-argument",
+   "title": "Natural Is Not an Argument",
+   "desc": "How things are is where an argument begins. It has never been where one ends.",
+   "date": "2025-04-15",
+   "url": "https://homa.bio/blog/natural-is-not-an-argument",
+   "source": "homa",
+   "words": 1221,
+   "readMins": 6,
+   "citations": 6,
+   "image": "https://homa.bio/blog/natural-is-not-an-argument/og.jpg"
+  }
+ ],
+ "sources": {
+  "orcid": "cached",
+  "crossref": "cached",
+  "homa": "cached",
+  "linkedin": "cached"
+ },
+ "fallback": true
+}

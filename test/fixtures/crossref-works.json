@@ -1,0 +1,569 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "total-results": 4,
+    "items": [
+      {
+        "DOI": "10.3390/hematolrep18040060",
+        "title": [
+          "A Narrative Review of Zinc Deficiency-Associated Anemia"
+        ],
+        "container-title": [
+          "Hematology Reports"
+        ],
+        "published": {
+          "date-parts": [
+            [
+              2026,
+              8,
+              21
+            ]
+          ]
+        },
+        "type": "journal-article",
+        "author": [
+          {
+            "given": "Karina",
+            "family": "Basmajian",
+            "sequence": "first",
+            "affiliation": [
+              {
+                "name": "Department of Internal Medicine, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0001-9038-8752",
+            "authenticated-orcid": false,
+            "given": "Aren",
+            "family": "Dermarderosian",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "University of California, Davis, School of Medicine, Sacramento, CA 95817, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Ryan Jeffrey",
+            "family": "Thoreson",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Southern Methodist University, Dallas, TX 75205, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0002-4503-2543",
+            "authenticated-orcid": false,
+            "given": "Joshua",
+            "family": "Adams",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "California University of Science of Medicine, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0007-9651-9681",
+            "authenticated-orcid": false,
+            "given": "Camron",
+            "family": "Farjami",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Palos Verdes Peninsula High School, Rolling Hills Estates, CA 90274, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0005-9501-9226",
+            "authenticated-orcid": false,
+            "given": "Austin",
+            "family": "Yang",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "University of California, Berkeley, Berkeley, CA 94720, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Elham",
+            "family": "Akhtari",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Traditional Medicine, School of Persian Medicine, Iran University of Medical Sciences, Tehran 1449614535, Iran"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Soha",
+            "family": "Araji",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Pharmacy, Sharp Healthcare, San Diego, CA 92110, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Ziad",
+            "family": "Khan",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Hematology/Oncology, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Siamak",
+            "family": "Saadat",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Hematology/Oncology, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Sarkis",
+            "family": "Arabian",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Pulmonology/Critical Care, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Christina",
+            "family": "Tansy",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Hematology/Oncology, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Gregory",
+            "family": "Knutzen",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Hematology/Oncology, Arrowhead Regional Medical Center, Colton, CA 92324, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Mojtaba",
+            "family": "Akhtari",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Department of Medicine, Division of Transplantation, Cellular Therapy, and Hematological Malignancies, Loma Linda University School of Medicine, Loma Linda University Medical Center, Loma Linda, CA 92354, USA"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "URL": "https://doi.org/10.3390/hematolrep18040060"
+      },
+      {
+        "DOI": "10.20944/preprints202606.0210.v1",
+        "title": [
+          "A Comprehensive Review of Zinc Deficiency-Associated Anemia"
+        ],
+        "published": {
+          "date-parts": [
+            [
+              2026,
+              6,
+              4
+            ]
+          ]
+        },
+        "type": "posted-content",
+        "author": [
+          {
+            "given": "Karina",
+            "family": "Basmajian",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0001-9038-8752",
+            "authenticated-orcid": false,
+            "given": "Aren",
+            "family": "Dermarderosian",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Ryan",
+            "family": "Thoreson",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0002-4503-2543",
+            "authenticated-orcid": false,
+            "given": "Joshua",
+            "family": "Adams",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0009-0007-9651-9681",
+            "authenticated-orcid": false,
+            "given": "Camron",
+            "family": "Farjami",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Austin",
+            "family": "Yang",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Elham",
+            "family": "Akhtari",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Soha",
+            "family": "Araji",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Khan",
+            "family": "Ziad",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Siamak",
+            "family": "Saadat",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Sarkis",
+            "family": "Arabian",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Christina",
+            "family": "Tansy",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Gregory",
+            "family": "Knutzen",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Mojtaba",
+            "family": "Akhtari",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "URL": "https://doi.org/10.20944/preprints202606.0210.v1"
+      },
+      {
+        "DOI": "10.22541/au.175519282.29478875/v1",
+        "title": [
+          "Living Machines: Algae-Based Biohybrid Microrobots for Precision Oncology"
+        ],
+        "published": {
+          "date-parts": [
+            [
+              2025,
+              8,
+              14
+            ]
+          ]
+        },
+        "type": "posted-content",
+        "author": [
+          {
+            "ORCID": "https://orcid.org/0009-0007-9651-9681",
+            "authenticated-orcid": false,
+            "given": "Camron",
+            "family": "Farjami",
+            "sequence": "first",
+            "affiliation": [
+              {
+                "name": "Palos Verdes Peninsula High School"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "URL": "https://doi.org/10.22541/au.175519282.29478875/v1"
+      },
+      {
+        "DOI": "10.22541/au.176790892.25599810/v1",
+        "title": [
+          "Living Machines: The Potential of ABBMs for Precision Oncology"
+        ],
+        "published": {
+          "date-parts": [
+            [
+              2026,
+              1,
+              8
+            ]
+          ]
+        },
+        "type": "posted-content",
+        "author": [
+          {
+            "ORCID": "https://orcid.org/0009-0007-9651-9681",
+            "authenticated-orcid": false,
+            "given": "Camron",
+            "family": "Farjami",
+            "sequence": "first",
+            "affiliation": [
+              {
+                "name": "Palos Verdes Peninsula High School"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Aren",
+            "family": "Dermarderosian",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "University of California"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Mojtaba",
+            "family": "Akhtari",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "Loma Linda University Medical Center"
+              }
+            ],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "URL": "https://doi.org/10.22541/au.176790892.25599810/v1"
+      }
+    ],
+    "items-per-page": 50,
+    "query": {
+      "start-index": 0,
+      "search-terms": null
+    }
+  }
+}

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tools · camr.one</title>
+  <meta name="description" content="Small tools on camr.one: a pastebin, a temporary image host, and an IP lookup.">
+  <meta name="theme-color" content="#060606">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      var d = document.documentElement; d.classList.remove('no-js');
+      try { var t = localStorage.getItem('theme'); if (t && t.charAt(0) === '"') t = JSON.parse(t); d.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch (e) {}
+      if (/Chrome\//.test(navigator.userAgent)) d.classList.add('liquid');
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/paste/style.css">
+  <link rel="stylesheet" href="/upload/style.css">
+  <link rel="stylesheet" href="/assets/css/tools.css">
+</head>
+<body class="page-tools">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="field-wrap map-bg" aria-hidden="true"><canvas data-citymap></canvas></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="top scrolled">
+    <div class="top-inner">
+      <a class="brand" href="/" aria-label="camr.one, home"><span class="dot" aria-hidden="true"></span>camr.one<span class="slash">/</span><span class="where">tools</span></a>
+      <span></span>
+      <div class="top-right">
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+        <a class="btn small" href="/">back to the field</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="tools" tabindex="-1">
+    <div class="wrap">
+      <div class="eyebrow"><b>§ tools</b> · small utilities, still here from the last version of the site</div>
+      <h1 class="h2" style="margin:16px 0 28px">The <em>workbench</em></h1>
+      <div class="tabs glass liquid" role="tablist" aria-label="Tools" data-tabs>
+        <span class="thumb" aria-hidden="true"></span>
+        <button role="tab" type="button" aria-selected="true" aria-controls="t-paste" id="tab-paste" data-tab="paste">paste</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="t-upload" id="tab-upload" data-tab="upload">upload</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="t-ip" id="tab-ip" data-tab="ip">ip lookup</button>
+      </div>
+
+      <section class="panel glass" id="t-paste" role="tabpanel" aria-labelledby="tab-paste" data-panel="paste">
+        <p class="paste-status-text eyebrow" data-paste-status>draft</p>
+        <textarea class="paste-textarea inp" data-paste-content placeholder="Paste whatever text you want here…" spellcheck="false" aria-label="Paste content"></textarea>
+        <div class="paste-actions">
+          <select class="inp paste-expiry" data-paste-expiry aria-label="Expires after">
+            <option value="1h">1 hour</option>
+            <option value="1d" selected>1 day</option>
+            <option value="7d">1 week</option>
+            <option value="30d">1 month</option>
+            <option value="never">never</option>
+          </select>
+          <button class="btn solid" type="button" data-paste-save>save paste</button>
+          <button class="btn" type="button" data-paste-copy disabled>copy link</button>
+        </div>
+      </section>
+
+      <section class="panel glass" id="t-upload" role="tabpanel" aria-labelledby="tab-upload" data-panel="upload" hidden>
+        <p class="upload-status-text eyebrow" data-upload-status>drop an image or click to select</p>
+        <div class="upload-dropzone" data-upload-dropzone tabindex="0" role="button" aria-label="Choose an image to upload">
+          <svg class="upload-dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div class="upload-dropzone-text"><strong>Click to select</strong> or drag and drop</div>
+          <div class="upload-dropzone-sub">PNG, JPG, WEBP, GIF up to 10MB · expires in 1 hour</div>
+        </div>
+        <input type="file" class="upload-file-input" data-upload-input accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Image file">
+        <div class="upload-preview" data-upload-preview><img class="upload-preview-img" data-upload-preview-img alt="Preview"><div class="upload-preview-info" data-upload-preview-info></div></div>
+        <div class="upload-progress" data-upload-progress><div class="upload-progress-track"><div class="upload-progress-fill" data-upload-progress-fill></div></div></div>
+        <div class="upload-result" data-upload-result>
+          <div class="upload-result-row"><span class="upload-result-label">image</span><span class="upload-result-url" data-upload-image-url></span><button class="btn small upload-result-copy" data-upload-copy-image type="button">copy</button></div>
+          <div class="upload-result-row"><span class="upload-result-label">delete</span><span class="upload-result-url" data-upload-delete-url></span><button class="btn small upload-result-copy" data-upload-copy-delete type="button">copy</button></div>
+        </div>
+        <div class="upload-actions"><button class="btn" type="button" data-upload-copylink disabled>copy link</button><button class="btn" type="button" data-upload-reset>reset</button></div>
+      </section>
+
+      <section class="panel glass" id="t-ip" role="tabpanel" aria-labelledby="tab-ip" data-panel="ip" hidden>
+        <form class="ip-form" data-ip-form>
+          <input class="inp" name="ip" placeholder="leave empty for your own IP, or type one" aria-label="IP address" autocomplete="off" spellcheck="false">
+          <button class="btn solid" type="submit">look up</button>
+        </form>
+        <dl class="ip-out" data-ip-out></dl>
+        <p class="eyebrow" style="margin-top:18px">The map behind this page is drawn from OpenStreetMap tiles around the location, in characters. © OpenStreetMap contributors.</p>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast glass" data-toast role="status"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="liquid-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.007 0.011" numOctaves="2" seed="11" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="2" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+  <script src="/paste/script.js"></script>
+  <script src="/upload/script.js"></script>
+  <script type="module" src="/assets/js/pages/tools.js"></script>
+</body>
+</html>
