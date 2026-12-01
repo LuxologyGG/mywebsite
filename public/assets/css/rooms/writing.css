@@ -1,1 +1,89 @@
-/* writing: the room's own layout, desktop first, then phones. */
+/* writing: a book's contents page. One centred typeset page, notes in its margin. Desktop first, then phones. */
+
+/* the page and its outer margin are centred together, as a spread: the text block sits a little right */
+.v-writing .wr { display: grid; grid-template-columns: minmax(300px, 1.25fr) minmax(0, 760px) minmax(0, .75fr); max-width: var(--maxw); margin: 0 auto; padding: clamp(36px, 7vh, 88px) var(--gutter) 40px; }
+.wr-page { grid-column: 2; min-width: 0; }
+
+/* until the book faces are in, the contents wait (at most 600 ms), then come in once */
+.wr-toc, .wr-margin { transition: opacity .18s cubic-bezier(.2, 0, 0, 1); }
+.wr.is-setting .wr-toc, .wr.is-setting .wr-margin { opacity: 0; }
+
+/* ── the margin: one essay's first line, and its mark ── */
+.wr-margin { grid-column: 1; grid-row: 1; justify-self: end; box-sizing: border-box; width: min(344px, 100%); padding-right: 56px; }
+.wr-note { position: sticky; top: calc(var(--frame-h) + 40px); display: grid; gap: 16px; margin-top: 150px; }
+.wr-emb { position: relative; width: 196px; height: 132px; overflow: hidden; }
+.wr-emb canvas { position: absolute; left: 0; top: 0; }
+.wr-line { margin: 0; font: italic 400 28px/1.22 var(--display); letter-spacing: -.005em; color: var(--ink); text-wrap: pretty; }
+.wr-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; font: 400 11px/1.3 var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); }
+
+/* ── the head ── */
+.wr-head { display: grid; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.v-writing .wr-plate { font-size: 64px; line-height: .9; }
+.wr-filter { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.wr-src { display: inline-flex; align-items: center; gap: 8px; height: 32px; font: 400 11px/1 var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); transition: color .12s; }
+.wr-src::before { content: ''; width: 5px; height: 5px; background: transparent; transition: background-color .12s; }
+.wr-src-n { color: var(--ink-4); }
+.wr-src:hover { color: var(--ink); }
+.wr-src[aria-pressed='true'] { color: var(--ink); }
+.wr-src[aria-pressed='true']::before { background: var(--accent); }
+.wr-src:disabled { color: var(--ink-4); opacity: .55; cursor: default; }
+
+/* ── the contents ── */
+.wr-toc { padding-top: 8px; }
+.wr-part { margin-top: 40px; }
+.wr-ph { position: relative; display: flex; align-items: baseline; margin: 0 0 6px; font: 400 22px/1.3 var(--display); color: var(--ink); }
+/* the part's numeral hangs in the margin, right-aligned, so the titles keep one left edge */
+.wr-pn { position: absolute; right: calc(100% + 24px); color: var(--ink-4); }
+.wr-rows { list-style: none; margin: 0; padding: 0; }
+.wr-a { display: flex; align-items: last baseline; gap: 14px; width: 100%; padding: 6px 0 7px; text-align: left; border-radius: 4px; }
+.wr-t { flex: 0 1 auto; min-width: 0; font: italic 400 22px/1.32 var(--display); color: var(--ink-2); transition: color .12s; }
+.wr-a.is-draft .wr-t { color: var(--ink-3); }
+.wr-d { flex: none; font: 400 11px/1 var(--mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap; transition: color .12s; }
+.wr-a.is-draft { cursor: default; }
+
+/* leader dots: 2 px squares on a 7 px pitch, anchored to the date so every row's dots line up.
+   Hover or focus inks them in, left to right, by a clip on a second layer. The characters never change. */
+.wr-ld { position: relative; flex: 1 1 48px; min-width: 28px; height: 2px; margin-bottom: 2px; background: linear-gradient(90deg, var(--ink-4) 0 2px, transparent 2px) right 0 bottom 0 / 7px 2px repeat-x; opacity: .7; }
+.wr-ld::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--ink) 0 2px, transparent 2px) right 0 bottom 0 / 7px 2px repeat-x; clip-path: inset(0 100% 0 0); opacity: 0; transition: opacity .12s, clip-path 0s .12s; }
+.wr-a:focus-visible .wr-ld::after, .wr-row.is-sel .wr-ld::after { clip-path: inset(0 0 0 0); opacity: 1; transition: clip-path .22s cubic-bezier(.2, 0, 0, 1), opacity 0s; }
+.wr-a:focus-visible .wr-t, .wr-row.is-sel .wr-t, .wr-a:focus-visible .wr-d, .wr-row.is-sel .wr-d { color: var(--ink); }
+.wr-a:focus-visible .wr-ld, .wr-row.is-sel .wr-ld { opacity: 1; }
+@media (hover: hover) {
+  .wr-a:hover .wr-ld::after { clip-path: inset(0 0 0 0); opacity: 1; transition: clip-path .22s cubic-bezier(.2, 0, 0, 1), opacity 0s; }
+  .wr-a:hover .wr-t, .wr-a:hover .wr-d { color: var(--ink); }
+  .wr-a:hover .wr-ld { opacity: 1; }
+}
+.wr-a:focus-visible { outline-offset: 4px; }
+
+.wr-empty { margin: 40px 0 0; font: italic 400 22px/1.3 var(--display); color: var(--ink-3); }
+/* the folio: this page is iv */
+.wr-folio { margin: 64px 0 0; text-align: center; font: 400 11px/1 var(--mono); letter-spacing: 2px; color: var(--ink-4); }
+
+/* the inline note (no margin to put it in) */
+.wr-inl { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s cubic-bezier(.2, 0, 0, 1), opacity .18s cubic-bezier(.2, 0, 0, 1); }
+.wr-inl.is-open { grid-template-rows: 1fr; opacity: 1; }
+.wr-inl-in { min-height: 0; overflow: hidden; display: grid; gap: 10px; }
+.wr-inl .wr-emb { width: 168px; height: 99px; margin-top: 6px; }
+.wr-inl .wr-line { font-size: 24px; }
+.wr-inl .wr-meta { padding-bottom: 14px; }
+.wr-read { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+
+/* the margin needs room: without it (the room sets .no-margin from the same width test its script uses)
+   the page centres and the note opens in place under its title */
+.v-writing .wr.no-margin { grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(0, 1fr); }
+.wr.no-margin .wr-margin { display: none; }
+
+@media (max-width: 760px) {
+  .v-writing .wr { display: block; padding: 22px var(--gutter) 28px; }
+  .v-writing .wr-plate { font-size: 64px; }
+  .wr-head { gap: 14px; padding-bottom: 12px; }
+  .wr-filter { gap: 0 12px; }
+  .wr-src { height: 44px; gap: 6px; letter-spacing: 0; }
+  .wr-part { margin-top: 30px; }
+  .wr-ph { gap: 12px; margin-bottom: 2px; }
+  .wr-pn { position: static; min-width: 0; }
+  .wr-a { gap: 10px; min-height: 48px; padding: 9px 0 10px; }
+  .wr-t { font-size: 21px; line-height: 1.3; }
+  .wr-ld { flex-basis: 20px; min-width: 20px; }
+  .wr-folio { margin-top: 44px; }
+}
