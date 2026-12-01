@@ -7,7 +7,8 @@
 :root { --frame-h: 56px; --bar-h: 0px; }
 
 /* ── the document scrolls; rooms are ordinary pages under a fixed frame ── */
-#room { position: relative; z-index: 2; outline: none; }
+/* no z-index here: a room's text may blend with the field behind it (mix-blend-mode needs the shared stacking context) */
+#room { position: relative; z-index: auto; outline: none; } /* site.css gives <main> a z-index for the tools page */
 .view { position: relative; min-height: 100svh; padding-top: var(--frame-h); transition: opacity .18s cubic-bezier(.2, 0, 0, 1); }
 .view.entering { opacity: 0; }
 /* the room you are leaving is pinned where it was and fades in 120 ms */
@@ -23,7 +24,7 @@ html[data-room='home'] .stage-wrap { opacity: 1; }
 
 /* ── frame ── */
 .frame { position: fixed; inset: 0 0 auto; z-index: 60; height: var(--frame-h); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 0 var(--gutter); border-bottom: 1px solid transparent; transition: background-color .25s var(--ease), border-color .25s var(--ease); }
-html.scrolled .frame { background: var(--glass-2); border-bottom-color: var(--line); }
+html.scrolled .frame { background: var(--bg); border-bottom-color: var(--line); }
 .mark { justify-self: start; display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 4px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink); }
 .m-dot { width: 6px; height: 6px; background: var(--accent); }
 .rooms { display: flex; align-items: center; gap: 2px; }

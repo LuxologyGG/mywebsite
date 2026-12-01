@@ -30,7 +30,7 @@ const MOSAIC = new Uint8Array(16);
 export const RAMP = ' .·:-=+*#%@';
 const STROKE_ASCII = ['-', '\\', '|', '/'];
 const STROKE_BOX = ['─', '╲', '│', '╱'];
-const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶';
+const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶♥φ';
 
 export const THEMES = {
   dark: { mode: 'dark', bg: '#060606', lit: '#141412', fg: '#f2f0e9', red: '#ff4b36', grid: 0.075, shadow: '#000000' },
@@ -313,6 +313,11 @@ export class AsciiCanvas {
     const alphaMul = opts.alpha ?? 1;
     const isLight = this.isLight;
     const e = 0.32;
+    // anchored: pick texture by where a cell sits on the body, not on the screen, so a
+    // specimen that moves carries its texture with it instead of boiling
+    const anchored = !!opts.anchored;
+    const qx = scale / 0.9, qy = scale / (0.9 * aspect);
+    const hc = (c, r, px, py) => (anchored ? hash2(Math.floor(px * qx) + 7919, Math.floor(py * qy) - 104729) : hash2(c, r));
 
     for (let r = r0; r <= r1; r++) {
       const wy = (r + 0.5) * aspect;
@@ -348,10 +353,10 @@ export class AsciiCanvas {
           const tc = isRed ? red(tone) : grey(tone);
           if (cov < 0.5) {
             // soft edge: glyph only, density by coverage
-            const g = RAMP[clamp(Math.round(cov * 7 + hash2(c, r) * 1.5), 1, RAMP.length - 1)];
+            const g = RAMP[clamp(Math.round(cov * 7 + hc(c, r, px, py) * 1.5), 1, RAMP.length - 1)];
             this.put(i, -1, 0, gi(O.g || g), tc, cov * 1.4 * alphaMul, owner);
           } else {
-            const h = hash2(c * 7 + (s.seed | 0), r * 3);
+            const h = anchored ? hc(c, r, px + (s.seed % 13), py) : hash2(c * 7 + (s.seed | 0), r * 3);
             if (tone < 0.3 && !isRed) {
               // near-black skin stays near-black: sparse, barely-there glyphs
               const g = h > 0.66 ? '·' : h > 0.4 ? '.' : ' ';
@@ -393,7 +398,7 @@ export class AsciiCanvas {
         }
 
         if (m === M.FAINT) {
-          const ch = O.g || (hash2(c, r) > 0.5 ? '·' : '.');
+          const ch = O.g || (hc(c, r, px, py) > 0.5 ? '·' : '.');
           const tone = O.l >= 0 ? O.l : 0.45;
           this.put(i, -1, 0, gi(ch), grey(tone), 0.6 * cov * alphaMul, owner);
           continue;
