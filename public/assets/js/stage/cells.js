@@ -36,7 +36,8 @@ export function cells(el, { cellW = 7, cellH = 11, fps = 30, draw, transparent =
   };
   const surface = addSurface(canvas, (time, dt) => {
     t = time;
-    if (rate === 0) { if (dirty) render(time, dt); surface.pause(); return; }
+    // draw() may switch the rate (an event-driven canvas starting an animation): only pause if it is still 0
+    if (rate === 0) { if (dirty) render(time, dt); if (rate === 0) surface.pause(); return; }
     render(time, dt);
   }, { fps: rate || 60 });
 

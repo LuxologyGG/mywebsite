@@ -18,7 +18,7 @@ import { initInteractions } from './ui/interactions.js';
 import { RESUME, EMAIL, SOCIALS } from './content/site.js';
 import { copy } from './core/util.js';
 
-const FONTS = ['22px "Departure Mono"', '100px "Redaction 35"', '16px "Schibsted Grotesk"'];
+const FONTS = ['22px "Departure Mono"', '100px "Redaction 35"', '16px "Schibsted Grotesk"', '24px "Redaction"', 'italic 24px "Redaction"'];
 
 async function boot() {
   // a short wait so the first frame draws in the real faces; never longer than half a second
