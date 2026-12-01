@@ -17,7 +17,7 @@
   --ink: #f2f0e9;
   --ink-2: #c2c0b8;
   --ink-3: #8f8d86;
-  --ink-4: #6d6c66;
+  --ink-4: #807f78;
   --line: rgba(242, 240, 233, 0.085);
   --line-2: rgba(242, 240, 233, 0.16);
   --line-3: rgba(242, 240, 233, 0.28);
@@ -49,8 +49,8 @@
   --bg-2: #e4e3dc;
   --ink: #121210;
   --ink-2: #393833;
-  --ink-3: #6e6c65;
-  --ink-4: #9c9a92;
+  --ink-3: #55544e;
+  --ink-4: #64635c;
   --line: rgba(18, 18, 16, 0.1);
   --line-2: rgba(18, 18, 16, 0.18);
   --line-3: rgba(18, 18, 16, 0.32);
@@ -88,6 +88,8 @@ p { margin: 0 0 1em; }
 h1, h2, h3, h4 { margin: 0; font-weight: 400; color: var(--ink); }
 ::selection { background: var(--hb); color: #fff; }
 :focus-visible { outline: 1.5px solid var(--hb); outline-offset: 3px; border-radius: 4px; }
+/* landmarks and sections take focus only to move the Tab order (skip link, in-page anchors) */
+[tabindex='-1']:focus { outline: none; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .skip { position: fixed; left: 12px; top: -60px; z-index: 1000; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); font: 500 13px var(--mono); transition: top .25s var(--ease); }
 .skip:focus { top: 12px; }

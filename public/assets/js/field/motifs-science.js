@@ -188,6 +188,10 @@ export const algae = {
 };
 
 /* ── 04 neuron: dendrites, soma, myelinated axon, a red action potential ── */
+// axon terminals are fixed: [x, y] pairs off the end of the axon (sample() is
+// called for every cell, so nothing in it may allocate)
+const AXON_END_Y = 1.3 * Math.sin((18.2 + 6) * 0.22);
+const TERMINALS = [21.5, AXON_END_Y - 2.6, 22.4, AXON_END_Y + 0.4, 21, AXON_END_Y + 3];
 export const neuron = {
   id: 'neuron', steer: 'drift',
   init(s, rnd) {
@@ -222,7 +226,10 @@ export const neuron = {
     const soma = sdCircle(sx, y, 3.3);
     let d = soma;
     // dendrites reach at most ~14 units from the soma; skip them beyond that
-    if (soma < 11) for (const [ax, ay, bx, by, w] of s.den) d = smin(d, sdSeg(x, y, ax, ay, bx, by) - w, 0.9);
+    if (soma < 11) {
+      const den = s.den;
+      for (let k = 0; k < den.length; k++) { const q = den[k]; d = smin(d, sdSeg(x, y, q[0], q[1], q[2], q[3]) - q[4], 0.9); }
+    }
     if (d < 0.7) {
       const nuc = sdCircle(sx - 0.3, y - 0.2, 1.25);
       if (nuc < 0) return put(o, nuc, M.MID, 0.34);
@@ -234,8 +241,9 @@ export const neuron = {
       const dy = Math.abs(y - ay);
       // action potentials: red, travelling down the axon
       const along = x + 7.2;
-      for (const p of s.pulses) {
-        const k = Math.abs(along - p);
+      const pulses = s.pulses;
+      for (let i = 0; i < pulses.length; i++) {
+        const k = Math.abs(along - pulses[i]);
         if (k < 1.2 && dy < 1.35) return put(o, dy - 1.2 + k * 0.4, M.RED, 0.95);
       }
       const seg = ((along % 5) + 5) % 5;
@@ -247,8 +255,9 @@ export const neuron = {
       if (dl < 0.6) return put(o, dl, M.LINE, 0.75);
     }
     // axon terminals
-    const tx = 18.2, ty = neuron.axonY(18.2);
-    for (const [ex, ey] of [[21.5, ty - 2.6], [22.4, ty + 0.4], [21, ty + 3]]) {
+    const tx = 18.2, ty = AXON_END_Y;
+    for (let k = 0; k < TERMINALS.length; k += 2) {
+      const ex = TERMINALS[k], ey = TERMINALS[k + 1];
       const b = sdCircle(x - ex, y - ey, 0.9);
       if (b < 0.6) return put(o, b, M.WHITE, 0.85);
       const l = sdSeg(x, y, tx, ty, ex, ey) - 0.25;

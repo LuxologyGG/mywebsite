@@ -51,7 +51,7 @@
     </div>
   </header>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="r-hero">
       <div class="wrap">
         <div class="eyebrow"><b>§ 05</b> · resume · source of truth: Google Drive</div>
@@ -94,10 +94,10 @@
           </div>
         </div>
         <div class="tl">
-          <div class="stage glass" aria-hidden="true">
-            <div class="cap"><span data-stage-fig>fig. --</span><span data-stage-count></span></div>
-            <div class="cv"><canvas data-stage></canvas><div class="now-role" data-stage-role></div></div>
-            <div class="ruler" data-ruler><span class="mark" data-mark></span></div>
+          <div class="stage glass">
+            <div class="cap" aria-hidden="true"><span data-stage-fig>fig. --</span><span data-stage-count></span></div>
+            <div class="cv" aria-hidden="true"><canvas data-stage></canvas><div class="now-role" data-stage-role></div></div>
+            <div class="ruler" data-ruler role="group" aria-label="Jump to a year"><span class="mark" data-mark aria-hidden="true"></span></div>
           </div>
           <div class="years" data-years></div>
         </div>
@@ -126,7 +126,7 @@
   <div class="palette" data-palette hidden role="dialog" aria-modal="true" aria-label="Command menu">
     <div class="box glass">
       <div class="in"><span class="kbd">⌘K</span><input type="text" data-palette-input placeholder="Jump to a role, a year, a page…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list"></div>
-      <div class="list" id="palette-list" role="listbox" data-palette-list></div>
+      <div class="list" id="palette-list" role="listbox" tabindex="-1" aria-label="Results" data-palette-list></div>
       <div class="foot"><span>↑↓ move</span><span>↵ open</span><span>esc close</span></div>
     </div>
   </div>

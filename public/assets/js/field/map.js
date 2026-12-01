@@ -43,10 +43,11 @@ function loadImg(src) {
 }
 
 function setup(canvas, opts) {
-  const cellW = opts.cellW || 7, cellH = opts.cellH || 9;
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 320;
-  const e = new AsciiCanvas(canvas, { cellW, cellH, transparent: true, grid: false, theme: opts.theme || document.documentElement.dataset.theme });
+  const e = new AsciiCanvas(canvas, { cellW: opts.cellW || 7, cellH: opts.cellH || 9, transparent: true, grid: false, theme: opts.theme || document.documentElement.dataset.theme });
   e.resize(W, H);
+  // the engine settles the real (possibly fractional) cell size for this screen
+  const { cellW, cellH } = e;
   const [cx, cy] = project(opts.center[0], opts.center[1], opts.zoom);
   return { e, W, H, cellW, cellH, x0: cx - W / 2, y0: cy - H / 2 };
 }
@@ -57,8 +58,8 @@ function cells(data, W, H, e, cellW, cellH, fn) {
   for (let r = 0; r < e.rows; r++) {
     for (let c = 0; c < e.cols; c++) {
       let sum = 0, cnt = 0;
-      for (let y = r * cellH; y < Math.min(H, (r + 1) * cellH); y += 2) {
-        for (let x = c * cellW; x < Math.min(W, (c + 1) * cellW); x += 2) {
+      for (let y = Math.floor(r * cellH); y < Math.min(H, Math.floor((r + 1) * cellH)); y += 2) {
+        for (let x = Math.floor(c * cellW); x < Math.min(W, Math.floor((c + 1) * cellW)); x += 2) {
           const k = (y * W + x) * 4;
           sum += fn(data[k], data[k + 1], data[k + 2]); cnt++;
         }

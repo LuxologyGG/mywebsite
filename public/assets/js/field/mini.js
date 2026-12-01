@@ -31,9 +31,18 @@ export class MiniSpecimen {
       if (this.still) this.render(4);
     });
     canvas.addEventListener('pointerleave', () => { this.pointer = null; this.hover = 0; if (this.still) this.render(4); });
-    this.still = reducedMotion();
-    if (this.still) this.render(4);
-    else this.surface = addSurface(canvas, (t) => this.render(t), { fps: opts.fps || 40 });
+    // follow the page: the theme toggle re-inks it, "pause motion" freezes it
+    this._onTheme = (e) => this.setTheme(e.detail);
+    this._onMotion = (e) => this.setMotion(e.detail);
+    window.addEventListener('themechange', this._onTheme);
+    window.addEventListener('motionchange', this._onMotion);
+    this.setMotion(!reducedMotion());
+  }
+
+  setMotion(on) {
+    this.still = !on;
+    if (this.still) { this.surface?.remove(); this.surface = null; this.render(4); }
+    else if (!this.surface) this.surface = addSurface(this.canvas, (t) => this.render(t), { fps: this.opts.fps || 40 });
   }
 
   fit() {
@@ -46,7 +55,7 @@ export class MiniSpecimen {
     this.s.x = W / 2; this.s.y = H / 2;
   }
 
-  setTheme(name) { this.engine.setTheme(name); }
+  setTheme(name) { this.engine.setTheme(name); if (this.still) this.render(4); }
 
   render(t) {
     const e = this.engine, s = this.s;
@@ -73,5 +82,10 @@ export class MiniSpecimen {
     e.render();
   }
 
-  destroy() { this.surface?.remove(); }
+  destroy() {
+    this.surface?.remove();
+    this.surface = null;
+    window.removeEventListener('themechange', this._onTheme);
+    window.removeEventListener('motionchange', this._onMotion);
+  }
 }

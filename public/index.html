@@ -61,8 +61,8 @@
         <a href="#guestbook">guestbook</a>
       </nav>
       <div class="top-right">
-        <div class="presence" aria-live="polite">
-          <span class="here" title="People on this site right now"><i aria-hidden="true"></i><b class="num" data-here>1</b><span>&nbsp;here</span></span>
+        <div class="presence">
+          <span class="here" title="People on this site right now" aria-live="polite" aria-atomic="true"><i aria-hidden="true"></i><b class="num" data-here>1</b><span>&nbsp;here</span></span>
           <div class="chips" data-chips></div>
         </div>
         <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
@@ -99,7 +99,7 @@
     <a href="#contact" data-label="contact" aria-label="Contact"></a>
   </nav>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <!-- the plate: the name is drawn by the field behind -->
     <section class="hero" aria-labelledby="name">
       <h1 id="name" class="sr-only">Camron Farjami</h1>
@@ -345,7 +345,7 @@
     <div class="stage"><canvas data-story-canvas></canvas><div class="eyebrow fig" data-story-fig>fig. 00</div><button class="icon-btn close" type="button" data-story-close aria-label="Close story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="body">
       <div class="eyebrow" data-story-topic>topic</div>
-      <h2 class="title" id="story-title" data-story-title>Title</h2>
+      <h2 class="title"><span class="sr-only" id="story-title" data-story-title-sr>Story</span><span aria-hidden="true" data-story-title>Title</span></h2>
       <div class="spec" data-story-spec>specimen</div>
       <p class="text" data-story-text></p>
       <div class="links" data-story-links></div>
@@ -363,7 +363,7 @@
   <div class="palette" data-palette hidden role="dialog" aria-modal="true" aria-label="Command menu">
     <div class="box glass">
       <div class="in"><span class="kbd">⌘K</span><input type="text" data-palette-input placeholder="Jump to a section, a specimen, an essay…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list"></div>
-      <div class="list" id="palette-list" role="listbox" data-palette-list></div>
+      <div class="list" id="palette-list" role="listbox" tabindex="-1" aria-label="Results" data-palette-list></div>
       <div class="foot"><span>↑↓ move</span><span>↵ open</span><span>esc close</span></div>
     </div>
   </div>

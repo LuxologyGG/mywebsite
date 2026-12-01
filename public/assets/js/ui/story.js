@@ -12,6 +12,8 @@ import { MiniSpecimen } from '../field/mini.js';
 const seen = new Set(store.get('seen', []));
 let field = null;
 let card, mini, current = null;
+let opener = null; // what had focus before the story opened; it gets focus back
+let closing = 0; // bumps on every open/close so a stale fade-out can't hide a fresh card
 const listeners = new Set();
 
 export const seenCount = () => seen.size;
@@ -37,11 +39,20 @@ function renderLinks(t) {
 export function openStory(id, opts = {}) {
   const t = TOPIC_BY_ID[id];
   if (!t || !card) return;
+  closing++;
+  window.gsap?.killTweensOf(card);
+  if (current === null) {
+    const a = document.activeElement;
+    opener = a && a !== document.body && !card.contains(a) ? a : null;
+  }
   current = id;
   const fresh = markSeen(id);
   card.hidden = false;
   $('[data-story-fig]', card).textContent = `${figLabel(t)} · ${t.motif}`;
   $('[data-story-topic]', card).textContent = t.title;
+  // the dialog is named by a hidden copy of the title, set before focus moves
+  // in; the visible one scrambles into place and is hidden from screen readers
+  $('[data-story-title-sr]', card).textContent = t.title;
   scramble($('[data-story-title]', card), t.title, { duration: 520 });
   $('[data-story-spec]', card).textContent = t.specimen;
   $('[data-story-text]', card).textContent = t.story;
@@ -49,9 +60,14 @@ export function openStory(id, opts = {}) {
   renderLinks(t);
   const cv = $('[data-story-canvas]', card);
   mini?.destroy();
+  mini = null;
   const fresh2 = cv.cloneNode(false);
   cv.replaceWith(fresh2);
-  requestAnimationFrame(() => { mini = new MiniSpecimen(fresh2, t.motif, { cellW: 7, cellH: 9, zoom: 0.95, fps: 45 }); });
+  requestAnimationFrame(() => {
+    if (!fresh2.isConnected || card.hidden) return; // a newer story replaced this canvas, or it closed
+    mini?.destroy();
+    mini = new MiniSpecimen(fresh2, t.motif, { cellW: 7, cellH: 9, zoom: 0.95, fps: 45 });
+  });
   if (window.gsap && !reduced()) {
     window.gsap.fromTo(card, { opacity: 0, y: 16, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.6, ease: 'expo.out', clearProps: 'filter' });
   }
@@ -61,12 +77,18 @@ export function openStory(id, opts = {}) {
 }
 
 export function closeStory() {
-  if (!card || card.hidden) return;
-  const done = () => { card.hidden = true; mini?.destroy(); mini = null; };
+  if (!card || card.hidden || current === null) return;
+  const token = ++closing;
+  const done = () => { if (token !== closing) return; card.hidden = true; mini?.destroy(); mini = null; };
   field?.setDim?.(window.scrollY > window.innerHeight * 0.5 ? 0.36 : 1);
+  // hand focus back to whatever opened the story (or the page itself), so the
+  // next Tab carries on from there instead of falling off the end of the page
+  const back = opener?.isConnected ? opener : document.getElementById('main');
+  opener = null;
+  if (card.contains(document.activeElement)) back?.focus({ preventScroll: true });
+  current = null;
   if (window.gsap && !reduced()) window.gsap.to(card, { opacity: 0, y: 10, duration: 0.3, ease: 'power2.in', onComplete: done });
   else done();
-  current = null;
 }
 
 function step(dir) {
@@ -143,7 +165,7 @@ export function initStories(f) {
   $('[data-story-prev]', card).addEventListener('click', () => step(-1));
   $('[data-story-next]', card).addEventListener('click', () => step(1));
   document.addEventListener('keydown', (e) => {
-    if (card.hidden) return;
+    if (card.hidden || current === null || e.defaultPrevented) return; // e.g. Esc already used by the palette
     if (e.key === 'Escape') closeStory();
     if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) step(1);
     if (e.key === 'ArrowLeft' && !e.target.closest('input,textarea')) step(-1);

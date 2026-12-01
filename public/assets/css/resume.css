@@ -36,6 +36,7 @@
 .ruler .mark::after { content: ''; position: absolute; left: -3px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--hb); }
 
 .years { display: grid; gap: 8px; }
+@media (min-width: 981px) { html { scroll-padding-top: calc(var(--header-h) + 112px); } }
 .ygroup { display: grid; gap: 10px; }
 .ygroup h3 { position: sticky; top: calc(var(--header-h) + 8px); z-index: 2; display: flex; align-items: baseline; gap: 14px; padding: 18px 0 10px; font: 400 54px/1 var(--serif); color: var(--ink); }
 .ygroup h3 span { font: 500 11px var(--mono); color: var(--ink-4); letter-spacing: .06em; }
@@ -47,12 +48,17 @@
 .entry .when { display: flex; justify-content: space-between; gap: 10px; font: 500 11px var(--mono); color: var(--ink-4); letter-spacing: .03em; }
 .entry .when .c { text-transform: uppercase; letter-spacing: .08em; }
 .entry .role { font: 400 26px/1.1 var(--serif); color: var(--ink); margin: 8px 0 4px; }
+.entry .role button { all: unset; display: inline; cursor: pointer; text-wrap: balance; }
+.entry .role button:focus-visible { outline: 2px solid var(--hb); outline-offset: 4px; border-radius: 4px; }
+.entry .role button .chev { display: inline-block; margin-left: .3em; font: 400 14px var(--mono); color: var(--ink-4); vertical-align: .35em; transition: transform .45s var(--ease); }
+.entry.open .role button .chev { transform: rotate(45deg); color: var(--hb); }
 .entry .org { font-size: 14.5px; color: var(--ink-2); }
 .entry .org span { color: var(--ink-4); }
 .entry .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .entry .more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s var(--ease); }
-.entry .more > div { overflow: hidden; }
+.entry .more > div { overflow: hidden; visibility: hidden; transition: visibility 0s .55s; }
 .entry.open .more { grid-template-rows: 1fr; }
+.entry.open .more > div { visibility: visible; transition-delay: 0s; }
 .entry ul { margin: 14px 0 2px; padding: 0 0 0 18px; color: var(--ink-3); font-size: 14.5px; line-height: 1.6; }
 .entry li { margin-bottom: 6px; }
 .entry li::marker { color: var(--hb); }
@@ -72,7 +78,10 @@
   .tl { grid-template-columns: 1fr; }
   .stage { top: calc(var(--header-h) + 6px); height: 38vh; z-index: 5; }
   .stage .now-role { font-size: 17px; }
-  .ygroup h3 { position: static; font-size: 40px; }
+  /* static headings must not stack over the entries (they are grid items, so
+     z-index still applies) and their fade only makes sense while sticky */
+  .ygroup h3 { position: static; z-index: auto; font-size: 40px; }
+  .ygroup h3::before { content: none; }
   .appendix { grid-template-columns: 1fr; }
   .pdf .frame { height: 82vh; }
 }

@@ -14,6 +14,8 @@ export function initTheme(onChange) {
     try { localStorage.setItem('theme', t); } catch { /* private mode */ }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#ecebe5' : '#060606');
     onChange?.(t);
+    // minis, the morph stage and the maps re-ink themselves from this
+    window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
   };
   btn?.addEventListener('click', (e) => {
     const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -98,11 +100,18 @@ export function initScroll() {
       const a = e.target.closest('a[href^="#"]');
       if (!a) return;
       const id = a.getAttribute('href');
-      const target = id === '#top' ? 0 : document.querySelector(id);
+      let target = null;
+      try { target = id === '#top' ? 0 : document.querySelector(id); } catch { return; }
       if (target == null) return;
       e.preventDefault();
       lenis.scrollTo(target, { offset: id === '#top' ? 0 : -76, duration: 1.4 });
       history.replaceState(null, '', id === '#top' ? location.pathname : id);
+      // preventDefault also stops the browser moving focus to the target (the
+      // skip link relies on that), so move it here
+      if (target) {
+        if (!target.matches('a[href], button, input, textarea, select, [tabindex]')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
     });
   }
   window.__lenis = lenis;
@@ -205,10 +214,14 @@ export function initPalette(getItems) {
       list.append(row);
     });
     if (!view.length) list.append(h('div', { class: 'grp', text: 'nothing matches. try "myeloma", "homa" or "ski"' }));
+    active();
   };
-  const mark = () => { $$('.item', list).forEach((r, i) => r.setAttribute('aria-selected', String(i === sel))); $(`#pi-${sel}`, list)?.scrollIntoView({ block: 'nearest' }); };
+  // focus stays in the input; the highlighted row is announced through it
+  const active = () => { if (view.length) input.setAttribute('aria-activedescendant', `pi-${sel}`); else input.removeAttribute('aria-activedescendant'); };
+  const mark = () => { $$('.item', list).forEach((r, i) => r.setAttribute('aria-selected', String(i === sel))); $(`#pi-${sel}`, list)?.scrollIntoView({ block: 'nearest' }); active(); };
   const run = (i) => { const it = view[i]; if (!it) return; close(); setTimeout(() => it.run(), 30); };
   const open = () => {
+    if (!root.hidden) return;
     items = getItems();
     lastFocus = document.activeElement;
     root.hidden = false; input.value = ''; sel = 0; render();
@@ -216,13 +229,23 @@ export function initPalette(getItems) {
     requestAnimationFrame(() => input.focus());
     if (window.gsap && !reduced()) window.gsap.from($('.box', root), { y: -12, opacity: 0, scale: 0.98, duration: 0.45, ease: 'expo.out' });
   };
-  const close = () => { root.hidden = true; window.__lenis?.start(); lastFocus?.focus?.(); };
+  const close = () => {
+    if (root.hidden) return;
+    root.hidden = true;
+    input.removeAttribute('aria-activedescendant');
+    window.__lenis?.start();
+    if (lastFocus?.isConnected) lastFocus.focus?.({ preventScroll: true });
+  };
   input.addEventListener('input', () => { sel = 0; render(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(view.length - 1, sel + 1); mark(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
     else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
-    else if (e.key === 'Escape') close();
+  });
+  // a modal: Esc closes it (and only it, not a story open underneath), Tab stays inside
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Tab') { e.preventDefault(); input.focus(); }
   });
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
   document.addEventListener('keydown', (e) => {

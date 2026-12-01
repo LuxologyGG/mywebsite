@@ -36,11 +36,16 @@ export async function postJSON(url, body, { timeout = 8000 } = {}) {
 export const isLocalStatic = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port !== '8787';
 
 /* The baked copy renders at once; the live feed (which can take a while on a
- * cold edge cache) replaces it when it lands. onLive receives the fresh data. */
+ * cold edge cache) replaces it when it lands. onLive receives the fresh data
+ * and the baked copy. It waits for the baked copy even when the live one is
+ * already sitting in this tab's cache, so it can always patch in whatever a
+ * failed live source is missing. */
 export async function feed(onLive) {
   const baked = getJSON('/assets/data/feed-fallback.json').catch(() => null);
   if (!isLocalStatic()) {
-    getJSON('/api/feed', { timeout: 25000, cache: 5 * 60 * 1000 }).then((d) => { if (d && onLive) onLive(d); }).catch(() => {});
+    getJSON('/api/feed', { timeout: 25000, cache: 5 * 60 * 1000 })
+      .then(async (d) => { if (d && onLive) onLive(d, await baked); })
+      .catch(() => {});
   }
   return baked;
 }

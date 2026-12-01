@@ -18,7 +18,8 @@ function renderPresence() {
   const others = peers.filter((p) => p.id !== state.you).length;
   // you plus everyone else on a socket; the room's own count wins if it knows more
   const n = Math.max(1, others + 1, state.ws ? 0 : state.stats.here || 0);
-  $$('[data-here]').forEach((el) => { el.textContent = n; });
+  // only touch the live-region count when it changes, so screen readers hear arrivals, not the clock
+  $$('[data-here]').forEach((el) => { if (el.textContent !== String(n)) el.textContent = n; });
   const big = $('[data-here-big]'); if (big) big.innerHTML = `${n}<small>${n === 1 ? 'visitor' : 'visitors'}</small>`;
   const ih = $('[data-i-here]'); if (ih) ih.textContent = n;
   const ihs = $('[data-i-here-s]'); if (ihs) ihs.textContent = n === 1 ? 'just you, for now' : `you and ${n - 1} other${n === 2 ? '' : 's'}`;
@@ -91,6 +92,7 @@ function connect() {
       if (vy > -0.1 && vy < 1.1) state.field.setPeer(m.id, m.x, vy, p ? clock(p.tz) : '');
     } else if (m.t === 'comment') window.dispatchEvent(new CustomEvent('live:comment', { detail: m.comment }));
     else if (m.t === 'react') window.dispatchEvent(new CustomEvent('live:react', { detail: m.reactions }));
+    else if (m.t === 'hide') window.dispatchEvent(new CustomEvent('live:hide', { detail: m.id })); // a note was moderated away
   });
   const retry = (ev) => {
     clearInterval(pingT);
@@ -102,16 +104,19 @@ function connect() {
   };
   ws.addEventListener('close', retry, { once: true });
   ws.addEventListener('error', () => { try { ws.close(); } catch { /* closed */ } }, { once: true });
+}
 
-  const send = throttle((x, y) => {
-    if (ws.readyState !== 1) return;
-    ws.send(JSON.stringify({ t: 'cur', x: +x.toFixed(4), y: +y.toFixed(4) }));
-  }, 90);
-  window.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    const docH = document.documentElement.scrollHeight;
-    send(e.clientX / window.innerWidth, (e.clientY + window.scrollY) / docH);
-  }, { passive: true });
+/* Your cursor, as a fraction of the page, to whichever socket is open. One
+ * listener for the page's lifetime (not one per reconnect), and the layout
+ * read happens at the throttled rate, not on every pointer event. */
+const sendCursor = throttle((cx, cy) => {
+  const ws = state.ws;
+  if (!ws || ws.readyState !== 1) return;
+  const docH = document.documentElement.scrollHeight || 1;
+  ws.send(JSON.stringify({ t: 'cur', x: +(cx / window.innerWidth).toFixed(4), y: +((cy + window.scrollY) / docH).toFixed(4) }));
+}, 90);
+function watchCursor() {
+  window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') sendCursor(e.clientX, e.clientY); }, { passive: true });
 }
 
 let pollT = 0;
@@ -131,5 +136,5 @@ export async function initLive(field) {
     const r = await postJSON('/api/hit', { page: location.pathname });
     if (r.ok && r.data) { renderStats(r.data); renderYou(r.data.visitor); }
   } catch { /* counting is best-effort */ }
-  if ('WebSocket' in window) connect(); else poll();
+  if ('WebSocket' in window) { watchCursor(); connect(); } else poll();
 }

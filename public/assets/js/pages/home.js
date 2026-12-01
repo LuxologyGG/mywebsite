@@ -2,7 +2,7 @@
  * home.js: wires the home page together.
  */
 
-import { $, $$, h, store, reduced, scramble } from '../core/util.js';
+import { $, $$, h, reduced, scramble } from '../core/util.js';
 import { Field } from '../field/field.js';
 import { MiniSpecimen } from '../field/mini.js';
 import { TOPICS, TOPIC_BY_ID, figLabel } from '../content/topics.js';
@@ -112,9 +112,11 @@ function initMap() {
     const d = $('[data-dist]');
     if (d) d.textContent = you ? `you are ~${Math.round(miles(you, AA)).toLocaleString('en-US')} mi from Ann Arbor` : `${Math.round(miles(PV, AA)).toLocaleString('en-US')} mi between school and home`;
   };
-  const io = new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) { io.disconnect(); draw(); } }, { rootMargin: '400px' });
+  let drawn = false;
+  const io = new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) { io.disconnect(); drawn = true; draw(); } }, { rootMargin: '400px' });
   io.observe(cv);
-  window.addEventListener('themechange', () => draw());
+  // the map is inked for one theme; once it exists, redraw it for the other
+  window.addEventListener('themechange', () => { if (drawn) draw(); });
 }
 
 async function boot() {
@@ -126,19 +128,34 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const seed = params.get('seed') || Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
   const small = window.innerWidth < 720;
+  const hero = $('.hero');
+
+  // What the specimens steer around. Measured only when layout can have moved
+  // (scroll, resize, a new name box), not on every frame.
+  const koEls = [line, ctl, cap?.parentElement, $('.plate-title'), $('.top-inner')].filter(Boolean);
+  let ko = null;
+  const dropKO = () => { ko = null; };
+  window.addEventListener('scroll', dropKO, { passive: true });
+  window.addEventListener('resize', dropKO);
 
   const field = new Field($('#field'), {
     seed,
     theme: document.documentElement.dataset.theme,
     name: small ? [[{ text: 'Camron' }], [{ text: 'Farjami', italic: true }]] : [[{ text: 'Camron ' }, { text: 'Farjami', italic: true }]],
     nameArea: () => (small ? { left: 0.06, top: 0.24, width: 0.7, maxHeight: 0.3 } : { left: 0.055, top: 0.33, width: 0.74, maxHeight: 0.34 }),
-    keepOut: () => [line, ctl, $('[data-caption]')?.parentElement, $('.plate-title'), $('.top-inner')].filter(Boolean).map((el) => el.getBoundingClientRect()),
+    keepOut: () => (ko ||= koEls.map((el) => el.getBoundingClientRect())).slice(),
     onNameBox: (box) => {
-      // tuck the hero line just under the drawn name, but never under the controls
-      const ctlTop = ctl ? ctl.getBoundingClientRect().top : window.innerHeight;
+      // Tuck the hero line just under the drawn name, but never under the
+      // controls. The field is pinned to the viewport and the hero starts at
+      // the top of the page, so field px are hero px; the controls get
+      // measured in hero px too, or a restored scroll position would push the
+      // line off the hero.
+      const heroTop = hero ? hero.getBoundingClientRect().top : 0;
+      const ctlTop = ctl ? ctl.getBoundingClientRect().top - heroTop : (hero?.clientHeight || window.innerHeight);
       const lineH = line.offsetHeight || 60;
-      line.style.top = `${Math.min(box.bottom + 18, ctlTop - lineH - 16)}px`;
+      line.style.top = `${Math.max(0, Math.min(box.bottom + 18, ctlTop - lineH - 16))}px`;
       line.style.left = `${Math.max(16, box.left + 4)}px`;
+      dropKO();
     },
     onPopulate: (topics, s) => {
       if (seedEl) scramble(seedEl, String(s), { duration: 600 });
@@ -153,7 +170,6 @@ async function boot() {
   });
   field.hitTest = (e) => e.clientY < window.innerHeight && window.scrollY < window.innerHeight * 0.9;
   window.__field = field;
-  if (store.get('motion') === 'off' || document.documentElement.dataset.motion === 'off') field.setMotion(false);
 
   const setTheme = initTheme((t) => { field.setTheme(t); });
   void setTheme;
@@ -174,19 +190,20 @@ async function boot() {
     const u = new URL(location.href); u.searchParams.set('seed', s); history.replaceState(null, '', u);
   });
   const mt = $('[data-motion-toggle]');
+  // one toggle button, labelled "Pause motion"; aria-pressed says whether it is paused
   const setMotionUI = (on) => {
     mt?.setAttribute('aria-pressed', String(!on));
-    mt?.setAttribute('aria-label', on ? 'Pause motion' : 'Resume motion');
     if (mt) mt.innerHTML = on ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   };
-  setMotionUI(!(document.documentElement.dataset.motion === 'off'));
+  setMotionUI(!field.still);
   mt?.addEventListener('click', () => {
-    const on = document.documentElement.dataset.motion === 'off';
+    const on = field.still;
     document.documentElement.dataset.motion = on ? '' : 'off';
-    store.set('motion', on ? 'on' : 'off');
-    try { localStorage.setItem('motion', on ? 'on' : 'off'); } catch { /* */ }
+    try { localStorage.setItem('motion', on ? 'on' : 'off'); } catch { /* private mode */ }
     field.setMotion(on);
     setMotionUI(on);
+    // the minis (Homa figure, story card, peeks) follow along
+    window.dispatchEvent(new CustomEvent('motionchange', { detail: on }));
   });
 
   // scroll: dim the field, dissolve the name

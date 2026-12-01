@@ -122,7 +122,15 @@ function initPeek() {
     $('[data-peek-cap]', peek).textContent = a.dataset.cap || '';
     peek.classList.add('on');
   }, { passive: true });
-  ul.addEventListener('pointerleave', () => { peek.classList.remove('on'); });
+  // gone means gone: once the fade-out ends, an invisible peek stops drawing
+  let stopT = 0;
+  const stop = () => {
+    peek.classList.remove('on');
+    clearTimeout(stopT);
+    stopT = setTimeout(() => { if (!peek.classList.contains('on')) { mini?.destroy(); mini = null; motif = null; } }, 400);
+  };
+  ul.addEventListener('pointerleave', stop);
+  window.addEventListener('scroll', () => { if (peek.classList.contains('on')) stop(); }, { passive: true });
 }
 
 export async function initFeed() {
@@ -134,15 +142,15 @@ export async function initFeed() {
     posts = (data.writing || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
     renderPosts();
   };
-  const onLive = (d) => {
-    live = d;
+  const onLive = (d, bakedCopy) => {
     // a source that failed live (and had no saved copy) keeps its baked posts
     const failed = Object.entries(d.sources || {}).filter(([, v]) => v === 'error').map(([k]) => k);
-    if (baked && failed.length) {
+    if (bakedCopy && failed.length) {
       const have = new Set((d.writing || []).map((w) => w.url));
-      const keep = (baked.writing || []).filter((w) => failed.includes(w.source) && !have.has(w.url));
+      const keep = (bakedCopy.writing || []).filter((w) => failed.includes(w.source) && !have.has(w.url));
       d = { ...d, writing: [...(d.writing || []), ...keep] };
     }
+    live = d;
     apply(d);
   };
   try { baked = await loadFeed(onLive); } catch { baked = null; }

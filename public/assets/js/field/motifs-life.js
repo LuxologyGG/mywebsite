@@ -16,7 +16,32 @@ function stick(o, x, y, P, tone = 0.95, w = 0.55) {
   if (d - w < 0.6) put(o, d - w, M.WHITE, tone * 0.92);
 }
 
+/* sample() runs for every cell of every frame, so anything that only depends
+ * on the specimen's state is worked out once per frame (in tick) and reused. */
+
 /* ── 06 Sisyphus: philosophy and the hedonistic imperative ── */
+function sisyphusPose(s) {
+  const g = s.pose || (s.pose = { lines: new Float64Array(16) });
+  const { ax, ay, bx, by } = s;
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+  const nx = uy, ny = -ux; // normal pointing up-left (away from hill body)
+  const r = 4.4;
+  const cx = ax + dx * s.p + nx * r, cy = ay + dy * s.p + ny * r;
+  // the figure leaning in from downhill
+  const fx = cx - ux * (r + 1.2) + nx * 0.2, fy = cy - uy * (r + 1.2);
+  const step = Math.sin((s.walk || 0) * 3) * (s.state === 'up' ? 0.9 : 0);
+  const hipX = fx - ux * 1.4 - nx * 1.8, hipY = fy - uy * 1.4 - ny * 1.8;
+  const shX = fx - ux * 0.2 + nx * 0.9, shY = fy - uy * 0.2 + ny * 0.9;
+  const l = g.lines;
+  l[0] = hipX; l[1] = hipY; l[2] = shX; l[3] = shY; // spine
+  l[4] = shX; l[5] = shY; l[6] = cx - ux * r * 0.92 + nx * 0.6; l[7] = cy - uy * r * 0.92 + ny * 0.6; // arm to the boulder
+  l[8] = hipX; l[9] = hipY; l[10] = hipX - ux * (2.2 + step) - nx * 3.1; l[11] = hipY - uy * (2.2 + step) - ny * 3.1;
+  l[12] = hipX; l[13] = hipY; l[14] = hipX - ux * (1 - step) - nx * 3.3; l[15] = hipY - uy * (1 - step) - ny * 3.3;
+  g.hx = shX + nx * 1.4 - ux * 0.3; g.hy = shY + ny * 1.4 - uy * 0.3;
+  g.ux = ux; g.uy = uy; g.nx = nx; g.ny = ny; g.r = r; g.cx = cx; g.cy = cy;
+  return g;
+}
+
 export const sisyphus = {
   id: 'sisyphus', steer: 'still',
   init(s, rnd) { s.p = rnd.range(0.1, 0.6); s.state = 'up'; s.roll = 0; s.ax = -17; s.ay = 9.5; s.bx = 15; s.by = -6; },
@@ -33,15 +58,13 @@ export const sisyphus = {
     const L = Math.hypot(s.bx - s.ax, s.by - s.ay);
     s.roll = s.p * L / 4.4;
     s.walk = t;
+    sisyphusPose(s);
   },
   bound: () => 19,
   sample(s, x, y, o) {
     const { ax, ay, bx, by } = s;
-    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-    const nx = uy, ny = -ux; // normal pointing up-left (away from hill body)
-    const r = 4.4;
-    const px = ax + dx * s.p, py = ay + dy * s.p;
-    const cx = px + nx * r, cy = py + ny * r;
+    const g = s.pose || sisyphusPose(s);
+    const { nx, ny, r, cx, cy } = g;
     // boulder with rolling craters
     const bd = sdCircle(x - cx, y - cy, r);
     if (bd < 0.6) {
@@ -50,18 +73,7 @@ export const sisyphus = {
       const crater = noise2(Math.cos(a) * rr * 3 + 5, Math.sin(a) * rr * 3 + 2);
       return put(o, bd, crater > 0.62 ? M.MID : M.BODY, crater > 0.62 ? 0.35 : 0.62);
     }
-    // the figure leaning in from downhill
-    const fx = cx - ux * (r + 1.2) + nx * 0.2, fy = cy - uy * (r + 1.2);
-    const step = Math.sin(s.walk * 3) * (s.state === 'up' ? 0.9 : 0);
-    const hip = [fx - ux * 1.4 + nx * -1.8, fy - uy * 1.4 + ny * -1.8];
-    const sh = [fx - ux * 0.2 + nx * 0.9, fy - uy * 0.2 + ny * 0.9];
-    const foot1 = [hip[0] - ux * (2.2 + step) - nx * 3.1, hip[1] - uy * (2.2 + step) - ny * 3.1];
-    const foot2 = [hip[0] - ux * (1 - step) - nx * 3.3, hip[1] - uy * (1 - step) - ny * 3.3];
-    const hand = [cx - ux * r * 0.92 + nx * 0.6, cy - uy * r * 0.92 + ny * 0.6];
-    stick(o, x, y, {
-      hx: sh[0] + nx * 1.4 - ux * 0.3, hy: sh[1] + ny * 1.4 - uy * 0.3,
-      lines: [...hip, ...sh, ...sh, ...hand, ...hip, ...foot1, ...hip, ...foot2],
-    });
+    stick(o, x, y, g);
     if (o.m) return;
     // slope line and hill body
     const sd = sdSeg(x, y, ax, ay, bx, by) - 0.3;
@@ -143,6 +155,8 @@ export const belt = {
 };
 
 /* ── 15 barbell: lifting. A rep, with the bar whipping on the turn. ── */
+// [x offset, half height, material, tone]
+const PLATES = [[11.2, 6.3, M.DARK, 0.22], [12.9, 5.2, M.MID, 0.4], [14.4, 3.9, M.BODY, 0.6], [15.7, 2.8, M.WHITE, 0.9]];
 export const barbell = {
   id: 'barbell', steer: 'drift',
   init(s, rnd) { s.ph = rnd.range(0, TAU); s.rep = 1; s.set = rnd.int(1, 3); },
@@ -161,11 +175,11 @@ export const barbell = {
     if (Math.abs(x) > 19.5) return;
     const yy = y - by;
     const ax = Math.abs(x);
-    const plates = [[11.2, 6.3, M.DARK], [12.9, 5.2, M.MID], [14.4, 3.9, M.BODY]];
-    if (s.extra) plates.push([15.7, 2.8, M.WHITE]);
-    for (const [px, ph, m] of plates) {
-      const d = sdRoundBox(ax - px, yy, 0.72, ph, 0.35);
-      if (d < 0.6) return put(o, d, m, m === M.DARK ? 0.22 : m === M.MID ? 0.4 : m === M.BODY ? 0.6 : 0.9);
+    // plates from the inside out; the fourth (white) one only goes on when you hover
+    for (let k = 0, n = s.extra ? 4 : 3; k < n; k++) {
+      const P = PLATES[k];
+      const d = sdRoundBox(ax - P[0], yy, 0.72, P[1], 0.35);
+      if (d < 0.6) return put(o, d, P[2], P[3]);
     }
     const col = sdRoundBox(ax - 10.1, yy, 0.35, 1.1, 0.2);
     if (col < 0.6) return put(o, col, M.WHITE, 0.85);
@@ -262,7 +276,7 @@ export const skier = {
     if (body < 0.6) return put(o, body, M.RED, 0.85);
     // spray trailing the skier
     for (let k = 1; k < 6; k++) {
-      const [tx, ty] = s.spray[k - 1];
+      const sp = s.spray[k - 1], tx = sp[0], ty = sp[1];
       if (Math.abs(x - tx) < 3 && Math.abs(y - ty) < 3 && Math.hypot(x - tx, y - ty) < 0.9 + k * 0.25 && hash2(Math.floor(x * 2 + s.t * 9), Math.floor(y * 2)) > 0.5 - s.h * 0.2) return put(o, -0.1, M.DOTS, 0.9 - k * 0.1, '.');
     }
     // carved track behind (skip the loop when far from its bounding box)
@@ -374,35 +388,42 @@ export const pomegranate = {
 };
 
 /* ── 23 bicycle: Ann Arbor, riding to class through the snow ── */
+// the frame never changes: crank, seat and head tube, then the rider's shoulder and hands
+const CK_X = 0, CK_Y = 3.4, SEAT_X = -2.2, SEAT_Y = -3.2, HEAD_X = 4.9, HEAD_Y = -3.6;
+const SH_X = 1.8, SH_Y = -7.6, HAND_X = HEAD_X - 0.2, HAND_Y = HEAD_Y - 1.1, HIP_X = SEAT_X + 0.3, HIP_Y = SEAT_Y - 0.6;
+function bicyclePose(s) {
+  const g = s.pose || (s.pose = {});
+  const c = Math.cos(s.crank) * 1.6, sn = Math.sin(s.crank) * 1.6;
+  g.p1x = CK_X + c; g.p1y = CK_Y + sn; g.p2x = CK_X - c; g.p2y = CK_Y - sn; // pedals
+  g.k1x = (HIP_X + g.p1x) / 2 + 1.2; g.k1y = (HIP_Y + g.p1y) / 2 - 0.8; // knees
+  g.k2x = (HIP_X + g.p2x) / 2 + 1.2; g.k2y = (HIP_Y + g.p2y) / 2 - 0.8;
+  g.scarf = Math.sin((s.t || 0) * 9) * 0.7;
+  return g;
+}
 export const bicycle = {
   id: 'bicycle', steer: 'flip',
   init(s, rnd) { s.crank = rnd.range(0, TAU); },
-  tick(s, dt, t, h) { s.crank += dt * (2.4 + h * 3); s.t = t; },
+  tick(s, dt, t, h) { s.crank += dt * (2.4 + h * 3); s.t = t; bicyclePose(s); },
   bound: () => 15,
   sample(s, x, y, o) {
     const R = 4.3, rx = -6.6, fx = 6.6, wy = 3.2;
-    const ck = [0, 3.4], seat = [-2.2, -3.2], head = [4.9, -3.6];
     // rider (pedalling)
-    const pa = s.crank;
-    const p1 = [ck[0] + Math.cos(pa) * 1.6, ck[1] + Math.sin(pa) * 1.6];
-    const p2 = [ck[0] - Math.cos(pa) * 1.6, ck[1] - Math.sin(pa) * 1.6];
-    const hip = [seat[0] + 0.3, seat[1] - 0.6], shoulder = [1.8, -7.6], hand = [head[0] - 0.2, head[1] - 1.1];
-    const knee = (p) => [(hip[0] + p[0]) / 2 + 1.2, (hip[1] + p[1]) / 2 - 0.8];
-    const k1 = knee(p1), k2 = knee(p2);
+    const g = s.pose || bicyclePose(s);
     const hd = sdCircle(x - 2.6, y + 9.6, 1.25);
     if (hd < 0.6) return put(o, hd, M.WHITE, 0.92);
-    let rd = Math.min(
-      sdSeg(x, y, hip[0], hip[1], shoulder[0], shoulder[1]),
-      sdSeg(x, y, shoulder[0], shoulder[1], hand[0], hand[1]),
-      sdSeg(x, y, hip[0], hip[1], k1[0], k1[1]), sdSeg(x, y, k1[0], k1[1], p1[0], p1[1]),
-      sdSeg(x, y, hip[0], hip[1], k2[0], k2[1]), sdSeg(x, y, k2[0], k2[1], p2[0], p2[1]),
+    const rd = Math.min(
+      sdSeg(x, y, HIP_X, HIP_Y, SH_X, SH_Y),
+      sdSeg(x, y, SH_X, SH_Y, HAND_X, HAND_Y),
+      sdSeg(x, y, HIP_X, HIP_Y, g.k1x, g.k1y), sdSeg(x, y, g.k1x, g.k1y, g.p1x, g.p1y),
+      sdSeg(x, y, HIP_X, HIP_Y, g.k2x, g.k2y), sdSeg(x, y, g.k2x, g.k2y, g.p2x, g.p2y),
     ) - 0.42;
     if (rd < 0.6) return put(o, rd, M.BODY, 0.66);
     // scarf flapping (red)
-    const sc = sdSeg(x, y, shoulder[0] - 0.2, shoulder[1] + 0.3, shoulder[0] - 3.2, shoulder[1] - 0.4 + Math.sin(s.t * 9) * 0.7) - 0.36;
+    const sc = sdSeg(x, y, SH_X - 0.2, SH_Y + 0.3, SH_X - 3.2, SH_Y - 0.4 + g.scarf) - 0.36;
     if (sc < 0.5) return put(o, sc, M.RED, 0.8);
     // wheels with turning spokes
-    for (const cx of [rx, fx]) {
+    for (let w = 0; w < 2; w++) {
+      const cx = w ? fx : rx;
       const ring = sdRing(x - cx, y - wy, R, 0.34);
       if (ring < 0.6) return put(o, ring, M.LINE, 0.9);
       const a = Math.atan2(y - wy, x - cx) - s.crank * 1.3;
@@ -411,11 +432,11 @@ export const bicycle = {
     }
     // frame
     const fr = Math.min(
-      sdSeg(x, y, rx, wy, ck[0], ck[1]), sdSeg(x, y, rx, wy, seat[0], seat[1]), sdSeg(x, y, seat[0], seat[1], ck[0], ck[1]),
-      sdSeg(x, y, ck[0], ck[1], head[0], head[1]), sdSeg(x, y, seat[0], seat[1], head[0], head[1]), sdSeg(x, y, head[0], head[1], fx, wy),
+      sdSeg(x, y, rx, wy, CK_X, CK_Y), sdSeg(x, y, rx, wy, SEAT_X, SEAT_Y), sdSeg(x, y, SEAT_X, SEAT_Y, CK_X, CK_Y),
+      sdSeg(x, y, CK_X, CK_Y, HEAD_X, HEAD_Y), sdSeg(x, y, SEAT_X, SEAT_Y, HEAD_X, HEAD_Y), sdSeg(x, y, HEAD_X, HEAD_Y, fx, wy),
     ) - 0.28;
     if (fr < 0.6) return put(o, fr, M.LINE, 0.85);
-    const bars = sdSeg(x, y, head[0], head[1], head[0] + 0.6, head[1] - 1.4) - 0.3;
+    const bars = sdSeg(x, y, HEAD_X, HEAD_Y, HEAD_X + 0.6, HEAD_Y - 1.4) - 0.3;
     if (bars < 0.6) return put(o, bars, M.LINE, 0.85);
     // ground, with dashes sliding back to show speed
     if (Math.abs(y - (wy + R + 0.6)) < 0.45 && Math.abs(x) < 14) {

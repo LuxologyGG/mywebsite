@@ -97,6 +97,19 @@ export class GLBackend {
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
     this.transparent = !!transparent;
+    this.packed = null;
+    this.lost = false;
+    this._init();
+    // A lost context (GPU reset, driver update, too many contexts) comes back
+    // empty: every program, buffer and texture has to be made again.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => {
+      try { this._init(); this.lost = false; this.onRestore?.(); } catch { this.lost = true; }
+    });
+  }
+
+  _init() {
+    const gl = this.gl;
     const p = gl.createProgram();
     gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, VS));
     gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, FS));
@@ -124,10 +137,7 @@ export class GLBackend {
     };
     this.tData = tex(0); this.tAtlas = tex(1); this.tPal = tex(2);
     gl.uniform1i(this.u.u_data, 0); gl.uniform1i(this.u.u_atlas, 1); gl.uniform1i(this.u.u_pal, 2);
-    this.atlasKey = null;
-    this.packed = null;
-    this.lost = false;
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    this.atlasKey = null; // forces the atlas and palette to upload again
   }
 
   setAtlas(atlas, cw, ch, theme) {

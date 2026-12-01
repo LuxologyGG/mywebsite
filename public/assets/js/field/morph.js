@@ -30,7 +30,8 @@ export class MorphStage {
       this.pointer = { x: (e.clientX - b.left) / this.engine.cellW, y: ((e.clientY - b.top) / this.engine.cellH) * this.engine.aspect };
     });
     canvas.addEventListener('pointerleave', () => { this.pointer = null; });
-    window.addEventListener('resize', () => { clearTimeout(this._rt); this._rt = setTimeout(() => { this.fit(); if (this.spec) this._place(this.spec); }, 150); });
+    window.addEventListener('resize', () => { clearTimeout(this._rt); this._rt = setTimeout(() => { this.fit(); if (this.spec) this._place(this.spec); if (this.still) this.renderStill(); }, 150); });
+    window.addEventListener('themechange', (e) => this.setTheme(e.detail));
     this.still = reducedMotion();
     this.surface = addSurface(canvas, (t, dt) => this.frame(t, dt), { fps: 50 });
   }
@@ -40,7 +41,7 @@ export class MorphStage {
     this.engine.resize(w, h);
   }
 
-  setTheme(name) { this.engine.setTheme(name); }
+  setTheme(name) { this.engine.setTheme(name); if (this.still) this.renderStill(); }
 
   _place(s) {
     const e = this.engine;

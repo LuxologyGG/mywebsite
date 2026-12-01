@@ -42,12 +42,16 @@ function tabs() {
   return select;
 }
 
+let lastLoc = null;
 async function city(loc) {
   const cv = $('[data-citymap]');
   if (!cv) return;
+  lastLoc = loc;
   cv.style.width = '100vw'; cv.style.height = '100vh';
   await asciiCity(cv, { center: loc, zoom: 14, pins: [{ at: loc, label: 'here, roughly', red: true }], cellW: 8, cellH: 10 });
 }
+// the street map is inked for one theme; redraw it for the other
+window.addEventListener('themechange', () => { if (lastLoc) city(lastLoc); });
 
 function showIp(d) {
   const out = $('[data-ip-out]');

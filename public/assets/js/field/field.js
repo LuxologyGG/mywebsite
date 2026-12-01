@@ -39,11 +39,12 @@ export class Field {
     this.onOpen = opts.onOpen || (() => {});
     this.onHover = opts.onHover || (() => {});
     this.t = 0;
+    // decided before the first resize/populate, so a still plate gets drawn at once
+    this.still = reducedMotion();
     this._bind();
     this.resize();
     this.populate(this.seed);
     this.surface = addSurface(canvas, (t, dt) => this.frame(t, dt), { fps: 60 });
-    if (reducedMotion()) this.still = true;
   }
 
   /* ── setup ── */
@@ -69,8 +70,12 @@ export class Field {
     this._leave = () => { this.pointer.on = false; this.hovered = -1; this.onHover(null); };
     this._down = (e) => { this.pointer.down = true; if (e.pointerType === 'touch') this._move(e); };
     this._up = () => { this.pointer.down = false; if (this.pointer.touch) this.pointer.on = false; };
+    // Only a click on the bare plate reaches the field. Text, cards, dialogs and
+    // controls sitting over it keep their clicks, even with a specimen behind.
+    const onPlate = (t) => !t || t === document.body || t === document.documentElement || t.id === 'main' || !!t.closest?.('[data-plate]');
     this._click = (e) => {
-      if (e.target.closest('a,button,input,textarea,select,label,[data-no-field]')) return;
+      if (!onPlate(e.target)) return;
+      if (this.hitTest && !this.hitTest(e)) return;
       const [x, y] = toWorld(e);
       const idx = this.pick(x, y);
       if (idx >= 0) {
@@ -80,7 +85,6 @@ export class Field {
         this.onOpen(s.topic, e.clientX, e.clientY, s);
         return;
       }
-      if (this.hitTest && !this.hitTest(e)) return;
       this.engine.drop(x, y, 3.2, 2.2);
       for (const s of this.specs) {
         const dx = s.x - x, dy = s.y - y, d = Math.hypot(dx, dy) || 1;

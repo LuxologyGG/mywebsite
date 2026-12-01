@@ -117,10 +117,16 @@ export class AsciiCanvas {
     this.glb = null;
     if (opts.webgl && !/[?&]gl=0/.test(location.search)) {
       try { this.glb = new GLBackend(canvas, this.transparent); } catch { this.glb = null; }
+      // the cell buffers still hold the last frame, so a restored context can
+      // repaint at once (a still or paused surface would otherwise stay blank)
+      if (this.glb) this.glb.onRestore = () => { if (this.n) this.render(); };
     }
     this.ctx = this.glb ? null : canvas.getContext('2d', { alpha: this.transparent });
-    this.cellW = opts.cellW || 10;
-    this.cellH = opts.cellH || 12;
+    // requested cell size in CSS px; resize() settles the real one (see there)
+    this.baseW = opts.cellW || 10;
+    this.baseH = opts.cellH || 12;
+    this.cellW = this.baseW;
+    this.cellH = this.baseH;
     this.maxDpr = opts.maxDpr || 2;
     this.theme = opts.theme || document.documentElement.dataset.theme || 'dark';
     this.font = opts.font || '"Geist Mono", ui-monospace, Menlo, monospace';
@@ -144,14 +150,22 @@ export class AsciiCanvas {
     const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
     this.dpr = dpr;
     this.cssW = cssW; this.cssH = cssH;
-    this.cw = Math.round(this.cellW * dpr);
-    this.ch = Math.round(this.cellH * dpr);
+    // A cell is a whole number of device pixels so glyphs stay crisp. At a
+    // fractional ratio (125%, 175%) that makes its CSS size fractional too:
+    // 10px asked becomes 13 device px = 10.4 CSS px. Everything that maps
+    // pointer or layout px to cells reads cellW/cellH, so they must be the
+    // real size, not the requested one.
+    this.cw = Math.max(1, Math.round(this.baseW * dpr));
+    this.ch = Math.max(1, Math.round(this.baseH * dpr));
+    this.cellW = this.cw / dpr;
+    this.cellH = this.ch / dpr;
+    this.aspect = this.cellH / this.cellW;
     this.cols = Math.ceil(cssW / this.cellW);
     this.rows = Math.ceil(cssH / this.cellH);
     this.canvas.width = this.cols * this.cw;
     this.canvas.height = this.rows * this.ch;
-    this.canvas.style.width = `${(this.cols * this.cw) / dpr}px`;
-    this.canvas.style.height = `${(this.rows * this.ch) / dpr}px`;
+    this.canvas.style.width = `${this.cols * this.cellW}px`;
+    this.canvas.style.height = `${this.rows * this.cellH}px`;
     const n = this.cols * this.rows;
     this.n = n;
     this.tileC = new Int8Array(n);

@@ -233,10 +233,11 @@ textarea.inp { min-height: 104px; line-height: 1.5; }
 /* ── contact + colophon ── */
 .contact { padding: clamp(110px, 16vh, 190px) 0 0; }
 .hello { display: grid; gap: 18px; }
-.email { font: 400 clamp(44px, 7.6vw, 128px)/.95 var(--serif); color: var(--ink); letter-spacing: -.02em; display: inline-block; text-align: left; position: relative; }
+.email { font: 400 clamp(44px, 7.6vw, 128px)/.95 var(--serif); color: var(--ink); letter-spacing: -.02em; display: inline-block; justify-self: start; text-align: left; position: relative; }
 .email em { font-style: italic; }
-.email .copy-hint { position: absolute; right: -6px; top: 8px; transform: translateX(100%); font: 500 11px var(--mono); color: var(--ink-4); letter-spacing: .04em; opacity: 0; transition: opacity .3s; }
-.email:hover .copy-hint { opacity: 1; }
+/* the hint sits above the address's last letters, so the big serif can run to the edge without pushing it off-screen */
+.email .copy-hint { position: absolute; right: 4px; bottom: 100%; margin-bottom: 6px; font: 500 11px var(--mono); color: var(--ink-4); letter-spacing: .04em; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .45s var(--ease); }
+.email:hover .copy-hint, .email:focus-visible .copy-hint { opacity: 1; transform: none; }
 @media (max-width: 760px) { .email .copy-hint { display: none; } }
 .socials { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .instr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: clamp(56px, 9vh, 96px); border-top: 1px solid var(--line-2); border-left: 1px solid var(--line); }

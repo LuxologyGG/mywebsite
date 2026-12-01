@@ -28,21 +28,30 @@ function renderTimeline() {
       h('h3', {}, g === 'high school' ? 'High school' : g, h('span', { text: `${list.length} ${list.length === 1 ? 'entry' : 'entries'}` })));
     for (const e of list) {
       const t = TOPIC_BY_MOTIF[e.motif];
-      const art = h('article', { class: 'entry glass', tabindex: '0', role: 'button', 'aria-expanded': 'false', dataset: { id: e.id, motif: e.motif, cat: e.cat, year: e.year } },
+      // the role title is the real toggle; a click anywhere else on the card does the same
+      const btn = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': `more-${e.id}` }, e.role, h('span', { class: 'chev', 'aria-hidden': 'true', text: '+' }));
+      const art = h('article', { class: 'entry glass', dataset: { id: e.id, motif: e.motif, cat: e.cat, year: e.year } },
         h('div', { class: 'when' }, h('span', { text: e.when }), h('span', { class: 'c', text: `${CATS[e.cat]}${t ? ` · ${figLabel(t)}` : ''}` })),
-        h('h4', { class: 'role', text: e.role }),
+        h('h4', { class: 'role' }, btn),
         h('div', { class: 'org' }, e.org, e.where ? h('span', { text: ` · ${e.where}` }) : null),
         h('div', { class: 'keys' }, e.keys.map((k) => h('span', { class: 'tag', text: k }))),
-        h('div', { class: 'more' }, h('div', {},
+        h('div', { class: 'more', id: `more-${e.id}` }, h('div', {},
           h('ul', {}, e.bullets.map((b) => h('li', { text: b }))),
-          e.link ? h('a', { class: 'btn small lnk', href: e.link, target: '_blank', rel: 'noopener' }, 'read it ', h('span', { class: 'arrow', text: '↗' })) : null)));
-      const toggle = () => { const open = art.classList.toggle('open'); art.setAttribute('aria-expanded', String(open)); };
-      art.addEventListener('click', (ev) => { if (!ev.target.closest('a')) toggle(); });
-      art.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+          e.link ? h('a', { class: 'btn small lnk', href: e.link, target: '_blank', rel: 'noopener' }, 'read it ', h('span', { class: 'arrow', 'aria-hidden': 'true', text: '↗' })) : null)));
+      art.addEventListener('click', (ev) => {
+        if (ev.target.closest('a')) return;
+        if (ev.target.closest('.more') && String(getSelection() || '')) return; // selecting text, not toggling
+        setOpen(art, !art.classList.contains('open'));
+      });
       sec.append(art);
     }
     wrap.append(sec);
   }
+}
+
+function setOpen(art, open) {
+  art.classList.toggle('open', open);
+  art.querySelector('.role button')?.setAttribute('aria-expanded', String(open));
 }
 
 function renderFacts() {
@@ -96,10 +105,12 @@ function initStage() {
   const y0 = 2020.6, y1 = 2027.4, pct = (y) => ((y - y0) / (y1 - y0)) * 100;
   for (let y = 2021; y <= 2027; y++) {
     ruler.append(h('span', { class: 'tick', style: `left:${pct(y)}%` }));
-    const b = h('button', { type: 'button', class: 'yr', style: `left:${pct(y)}%`, text: String(y), dataset: { y } });
+    const b = h('button', { type: 'button', class: 'yr', style: `left:${pct(y)}%`, text: String(y), 'aria-label': `Jump to ${y}`, dataset: { y } });
     b.addEventListener('click', () => {
       const target = $(`.entry[data-year="${y}"]:not([hidden])`) || $$('.entry:not([hidden])').find((e) => +e.dataset.year <= y);
-      if (target) (window.__lenis ? window.__lenis.scrollTo(target, { offset: -window.innerHeight * 0.4 }) : target.scrollIntoView({ block: 'center' }));
+      if (!target) return;
+      if (window.__lenis) window.__lenis.scrollTo(target, { offset: -window.innerHeight * 0.4 }); else target.scrollIntoView({ block: 'center' });
+      target.querySelector('.role button')?.focus({ preventScroll: true });
     });
     ruler.append(b);
   }
@@ -134,8 +145,8 @@ function boot() {
   renderFacts();
   renderTimeline();
   initPdf();
-  const stage = initStage();
-  initTheme((t) => stage.setTheme(t));
+  initStage();
+  initTheme(); // the stage and the minis follow the themechange event
   initFilters((cat) => {
     $$('.entry').forEach((el) => { el.hidden = cat !== 'all' && el.dataset.cat !== cat; });
     $$('.ygroup').forEach((g) => { g.hidden = !$$('.entry:not([hidden])', g).length; });
@@ -150,7 +161,14 @@ function boot() {
     { group: 'Do', label: 'Open in Google Drive', icon: '↗', run: () => window.open(RESUME.view, '_blank', 'noopener') },
     { group: 'Do', label: 'Download the PDF', icon: '↓', run: () => { location.href = RESUME.download; } },
     { group: 'Do', label: 'Switch theme', icon: '◐', run: () => $('[data-theme-toggle]').click() },
-    ...ENTRIES.map((e) => ({ group: 'Timeline', label: `${e.role}, ${e.org}`, hint: e.when, icon: '·', run: () => { const el = $(`.entry[data-id="${e.id}"]`); el.classList.add('open'); window.__lenis ? window.__lenis.scrollTo(el, { offset: -window.innerHeight * 0.35 }) : el.scrollIntoView({ block: 'center' }); } })),
+    ...ENTRIES.map((e) => ({ group: 'Timeline', label: `${e.role}, ${e.org}`, hint: e.when, icon: '·', run: () => {
+      const el = $(`.entry[data-id="${e.id}"]`);
+      if (!el) return;
+      if (el.hidden) $('[data-cats] button[data-cat="all"]')?.click();
+      setOpen(el, true);
+      if (window.__lenis) window.__lenis.scrollTo(el, { offset: -window.innerHeight * 0.35 }); else el.scrollIntoView({ block: 'center' });
+      el.querySelector('.role button')?.focus({ preventScroll: true });
+    } })),
   ]);
   if (window.gsap && !reduced()) {
     window.gsap.from('.r-hero .display, .r-hero .eyebrow, .r-hero .row', { opacity: 0, y: 18, duration: 1.1, ease: 'expo.out', stagger: 0.08 });
