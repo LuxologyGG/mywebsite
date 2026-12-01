@@ -1,38 +1,64 @@
 /*
- * chrome.js: everything around the rooms. The room index (numerals on
- * desktop, a dock and a picker on phones), the live "here" count with
- * everyone's local time, a cursor that changes shape per room, the command
- * palette (Cmd/Ctrl+K or /), number keys and swipes between rooms.
+ * chrome.js: the frame every room shares. The seven rooms as words on
+ * desktop; a bottom bar and an index sheet on phones; the live "here" count
+ * with everyone's local time; cv and mail always one step away; the command
+ * palette (Cmd/Ctrl+K); number keys 1-7 and [ ] to move between rooms.
  */
 
-import { $, $$, h, fine, reduced, clock, tzAbbr, toast } from '../core/util.js';
+import { $, $$, h, clock, tzAbbr, toast, copy } from '../core/util.js';
 import { live } from '../data/live.js';
+import { EMAIL, RESUME } from '../content/site.js';
 
-/* ── the room index ── */
-export function initRoomsNav(rooms, router) {
+/* ── the frame: room words, phone bar, index sheet, cv + mail ── */
+export function initFrame(rooms, router) {
   const nav = $('[data-rooms]');
-  nav.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'rm', dataset: { room: r.id }, 'aria-label': r.label },
-    h('span', { class: 'rm-n', 'aria-hidden': 'true', text: r.numeral }), h('span', { class: 'rm-l', 'aria-hidden': 'true', text: r.label }))));
-  const dockN = $('[data-dock-n]'), dockL = $('[data-dock-l]');
-  const picker = $('[data-picker]');
-  picker.replaceChildren(
-    h('p', { class: 'kicker pk-k', text: 'rooms' }),
-    h('ol', { class: 'pk-list' }, ...rooms.map((r) => h('li', {}, h('a', { href: r.path, dataset: { room: r.id } }, h('span', { class: 'pk-n', text: r.numeral }), h('span', { class: 'pk-l', text: r.label }))))),
-    h('button', { class: 'icon-btn pk-x', type: 'button', 'aria-label': 'Close', 'data-picker-close': '', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
-  let pickerFrom = null;
-  const openPicker = () => { pickerFrom = document.activeElement; picker.hidden = false; (picker.querySelector('[aria-current="page"]') || picker.querySelector('a'))?.focus(); };
-  const closePicker = () => { if (picker.hidden) return; picker.hidden = true; pickerFrom?.focus?.({ preventScroll: true }); };
-  $('[data-dock-open]').addEventListener('click', openPicker);
-  $('[data-dock-prev]').addEventListener('click', () => router.step(-1));
-  $('[data-dock-next]').addEventListener('click', () => router.step(1));
-  picker.addEventListener('click', (e) => { if (e.target.closest('a,[data-picker-close]') || e.target === picker) closePicker(); });
-  picker.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } });
+  nav.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'rm', dataset: { room: r.id } }, r.label)));
+
+  const cv = $('[data-cv]');
+  if (cv && RESUME?.view) cv.href = RESUME.view;
+  $('[data-mail]')?.addEventListener('click', () => copy(EMAIL, `${EMAIL} copied`));
+
+  // the frame earns a tint once content scrolls under it
+  const onScroll = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // phones: a bottom bar (previous, this room, next) and a sheet of all seven
+  const barN = $('[data-bar-n]'), barL = $('[data-bar-l]');
+  const sheet = $('[data-sheet]');
+  sheet.replaceChildren(
+    h('p', { class: 'kicker sh-k', text: 'rooms' }),
+    h('ol', { class: 'sh-list' }, ...rooms.map((r) => h('li', {}, h('a', { href: r.path, dataset: { room: r.id } }, h('span', { class: 'sh-n', text: r.numeral }), h('span', { class: 'sh-l', text: r.label }))))),
+    h('div', { class: 'sh-foot' },
+      h('a', { class: 'btn small', href: RESUME?.view || '#', target: '_blank', rel: 'noopener' }, 'cv ↗'),
+      h('button', { class: 'btn small', type: 'button', 'data-sheet-mail': '' }, 'copy email')),
+    h('button', { class: 'icon-btn sh-x', type: 'button', 'aria-label': 'Close', 'data-sheet-close': '', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
+  let from = null;
+  const openSheet = () => { from = document.activeElement; sheet.hidden = false; (sheet.querySelector('[aria-current="page"]') || sheet.querySelector('a'))?.focus(); };
+  const closeSheet = () => { if (sheet.hidden) return; sheet.hidden = true; from?.focus?.({ preventScroll: true }); };
+  $('[data-bar-open]').addEventListener('click', openSheet);
+  $('[data-bar-prev]').addEventListener('click', () => router.step(-1));
+  $('[data-bar-next]').addEventListener('click', () => router.step(1));
+  sheet.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sheet-mail]')) { copy(EMAIL, `${EMAIL} copied`); return; }
+    if (e.target.closest('a,[data-sheet-close]') || e.target === sheet) closeSheet();
+  });
+  sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); } });
+
+  // swipe sideways on the bar itself (rooms keep their own gestures)
+  const bar = $('[data-bar]');
+  let sx = 0, sy = 0, st = 0;
+  bar.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
+  bar.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dy) < Math.abs(dx) * 0.6 && performance.now() - st < 900) { navigator.vibrate?.(6); router.step(dx < 0 ? 1 : -1); }
+  }, { passive: true });
 
   return (room) => {
     for (const a of $$('a[data-room]')) a.removeAttribute('aria-current');
     for (const a of $$(`a[data-room="${room.id}"]`)) a.setAttribute('aria-current', 'page');
-    dockN.textContent = room.numeral; dockL.textContent = room.label;
-    closePicker();
+    barN.textContent = room.numeral; barL.textContent = room.label;
+    closeSheet();
   };
 }
 
@@ -66,71 +92,26 @@ export function initHere() {
     if (open) fill();
   });
   document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('[data-here-pop],[data-here-btn]')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); } });
   live.on((type) => { if (type === 'presence' || type === 'stats' || type === 'tick') render(); });
   window.addEventListener('offline', () => btn.classList.add('lost'));
   window.addEventListener('online', () => btn.classList.remove('lost'));
   render();
 }
 
-/* ── the cursor: its shape belongs to the room ── */
-export function initCursor(stage) {
-  const el = $('[data-cursor]');
-  if (!el || !fine() || reduced()) return;
-  document.documentElement.classList.add('has-cursor');
-  const pt = el.querySelector('.pt'), read = el.querySelector('.read');
-  let x = -100, y = -100;
-  const sel = 'a, button, [role="button"], summary, input, textarea, label, .slide, .essay, .b-row';
-  window.addEventListener('pointermove', (e) => {
-    x = e.clientX; y = e.clientY;
-    el.classList.add('on');
-    pt.style.transform = `translate(${x}px, ${y}px)`;
-    read.style.transform = `translate(${x + 16}px, ${y + 14}px)`;
-    const t = e.target.closest?.(sel);
-    el.classList.toggle('over', !!t && !t.matches('input, textarea'));
-    el.classList.toggle('text', !!t && t.matches('input, textarea'));
-    // a readout of where you are on the plate, in cells
-    const room = document.documentElement.dataset.room;
-    if (!t && (room === 'home' || room === 'research')) read.textContent = `${String(Math.floor(x / stage.e.cellW)).padStart(3, '0')}·${String(Math.floor(y / stage.e.cellH)).padStart(3, '0')}`;
-    else read.textContent = '';
-  }, { passive: true });
-  document.addEventListener('pointerleave', () => el.classList.remove('on'));
-  window.addEventListener('pointerdown', () => el.classList.add('down'));
-  window.addEventListener('pointerup', () => el.classList.remove('down'));
-}
-
-/* ── keys and swipes between rooms ── */
+/* ── keys between rooms: 1-7, and [ ] for previous / next ── */
 export function initRoomKeys(rooms, router) {
   document.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (!document.querySelector('[data-cmdk]').hidden) return;
     const n = Number(e.key);
     if (n >= 1 && n <= rooms.length) { e.preventDefault(); router.go(rooms[n - 1].path); }
+    else if (e.key === '[') { e.preventDefault(); router.step(-1); }
+    else if (e.key === ']') { e.preventDefault(); router.step(1); }
   });
-  // phones: swipe sideways between rooms (not on things that scroll or drag sideways)
-  const scrollsSideways = (el) => {
-    for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
-      if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
-    }
-    return false;
-  };
-  let sx = 0, sy = 0, st = 0, ok = false;
-  window.addEventListener('touchstart', (e) => {
-    const t = e.touches[0];
-    ok = e.touches.length === 1 && !e.target.closest?.('[data-noswipe], input, textarea, .picker:not([hidden])') && !scrollsSideways(e.target);
-    sx = t.clientX; sy = t.clientY; st = performance.now();
-  }, { passive: true });
-  window.addEventListener('touchend', (e) => {
-    if (!ok) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - sx, dy = t.clientY - sy, dt = performance.now() - st;
-    if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5 && dt < 700) {
-      navigator.vibrate?.(6);
-      router.step(dx < 0 ? 1 : -1);
-    }
-  }, { passive: true });
 }
 
-/* ── command palette ── */
+/* ── command palette (Cmd/Ctrl+K) ── */
 export function initPalette(getItems) {
   const root = $('[data-cmdk]');
   const input = $('[data-cmdk-input]', root), list = $('[data-cmdk-list]', root);
@@ -145,8 +126,10 @@ export function initPalette(getItems) {
   };
   const render = () => {
     const q = input.value.trim();
-    view = items.map((it) => ({ it, s: Math.max(score(q, `${it.label} ${it.hint || ''} ${it.group}`), score(q, it.keys || '') * 0.6) })).filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s).map((x) => x.it).slice(0, 60);
+    // without a query, a short list (rooms + actions); typing searches everything
+    const pool = q ? items : items.filter((it) => it.top);
+    view = pool.map((it) => ({ it, s: Math.max(score(q, `${it.label} ${it.hint || ''} ${it.group}`), score(q, it.keys || '') * 0.6) })).filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s).map((x) => x.it).slice(0, q ? 40 : 12);
     sel = Math.min(sel, Math.max(0, view.length - 1));
     list.innerHTML = '';
     let group = null;
@@ -169,12 +152,13 @@ export function initPalette(getItems) {
     items = getItems();
     lastFocus = document.activeElement;
     root.hidden = false; input.value = ''; sel = 0; render();
+    document.documentElement.classList.add('overlay-open');
     requestAnimationFrame(() => input.focus());
-    $('.box', root).animate?.([{ transform: 'translateY(-12px) scale(.98)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
   };
   const close = () => {
     if (root.hidden) return;
     root.hidden = true;
+    document.documentElement.classList.remove('overlay-open');
     input.removeAttribute('aria-activedescendant');
     if (lastFocus?.isConnected) lastFocus.focus?.({ preventScroll: true });
   };
@@ -190,8 +174,7 @@ export function initPalette(getItems) {
   });
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
   document.addEventListener('keydown', (e) => {
-    const typing = e.target.closest?.('input, textarea, [contenteditable]');
-    if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); root.hidden ? open() : close(); }
+    if (e.key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); root.hidden ? open() : close(); }
   });
   return { open, close };
 }

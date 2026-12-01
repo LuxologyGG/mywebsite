@@ -70,6 +70,7 @@ export function paletteFor(themeName) {
 
 /* ── glyph atlas: every glyph in every palette colour, shared between canvases ── */
 const atlasCache = new Map();
+export function resetAtlases() { atlasCache.clear(); }
 let glyphList = null;
 const glyphIndex = new Map();
 
@@ -97,12 +98,25 @@ function getAtlas(cw, ch, theme, fontFamily) {
   cv.width = list.length * cw;
   cv.height = COLORS * ch;
   const g = cv.getContext('2d');
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = `${Math.round(ch * 0.8)}px ${fontFamily}`;
-  for (let c = 0; c < COLORS; c++) {
-    g.fillStyle = pal[c];
-    for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + cw / 2, c * ch + ch * 0.54);
+  // Departure Mono is a pixel font on a 7 px advance / 11 px grid: set it at a
+  // size that lands on whole pixels and draw from integer positions so it stays crisp
+  const pixel = /Departure/.test(fontFamily);
+  if (pixel) {
+    const px = Math.min(ch, Math.floor(cw / 0.6364));
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = `${px}px ${fontFamily}`;
+    const ox = Math.round((cw - px * 0.6364) / 2), base = Math.round(ch * 0.82);
+    for (let c = 0; c < COLORS; c++) {
+      g.fillStyle = pal[c];
+      for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + ox, c * ch + base);
+    }
+  } else {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${Math.round(ch * 0.8)}px ${fontFamily}`;
+    for (let c = 0; c < COLORS; c++) {
+      g.fillStyle = pal[c];
+      for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + cw / 2, c * ch + ch * 0.54);
+    }
   }
   const atlas = { canvas: cv, pal };
   atlasCache.set(key, atlas);
@@ -134,7 +148,7 @@ export class AsciiCanvas {
     this.cellH = this.baseH;
     this.maxDpr = opts.maxDpr || 2;
     this.theme = opts.theme && THEMES[opts.theme] ? opts.theme : currentThemeName();
-    this.font = opts.font || '"Geist Mono", ui-monospace, Menlo, monospace';
+    this.font = opts.font || '"Departure Mono", ui-monospace, Menlo, monospace';
     this.ink = opts.ink || 'ascii';
     this.grid = opts.grid !== false;
     this.ripples = !!opts.ripples;

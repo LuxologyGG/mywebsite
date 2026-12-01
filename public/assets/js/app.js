@@ -1,68 +1,70 @@
 /*
- * app.js: camr.one, booted. One stage (the ASCII canvas that never reloads),
- * seven rooms on top of it, a new palette every visit, and a live connection
- * to everyone else who is here.
+ * app.js: camr.one, booted. A fixed frame, seven rooms that each lay
+ * themselves out their own way, the room name carried from one to the next,
+ * a new palette every visit, and a live connection to everyone else here.
  */
 
 import { Stage } from './stage/stage.js';
+import { cells } from './stage/cells.js';
+import { resetAtlases } from './field/engine.js';
 import { syncEngineTheme, setFavicon, initThemeToggle } from './theme/palettes.js';
 import { createRouter } from './router.js';
 import { ROOMS } from './rooms/index.js';
 import { initLive, live } from './data/live.js';
-import { initRoomsNav, initHere, initCursor, initRoomKeys, initPalette } from './ui/chrome.js';
+import { initFrame, initHere, initRoomKeys, initPalette } from './ui/chrome.js';
+import { createCarry } from './ui/carry.js';
+import { initPeers } from './ui/peers.js';
 import { initInteractions } from './ui/interactions.js';
 import { RESUME, EMAIL, SOCIALS } from './content/site.js';
-import { copy, clock } from './core/util.js';
+import { copy } from './core/util.js';
+
+const FONTS = ['22px "Departure Mono"', '100px "Redaction 35"', '16px "Schibsted Grotesk"'];
 
 async function boot() {
-  try {
-    await Promise.race([
-      Promise.all([document.fonts.load('12px "Geist Mono"'), document.fonts.load('100px "Instrument Serif"'), document.fonts.load('italic 100px "Instrument Serif"')]),
-      new Promise((r) => setTimeout(r, 1400)),
-    ]);
-  } catch { /* fallback fonts */ }
+  // a short wait so the first frame draws in the real faces; never longer than half a second
+  let fontsIn = false;
+  const ready = Promise.all(FONTS.map((f) => document.fonts.load(f))).then(() => { fontsIn = true; }, () => {});
+  await Promise.race([ready, new Promise((r) => setTimeout(r, 500))]);
+  const late = !fontsIn;
 
   syncEngineTheme();
   const stage = new Stage(document.getElementById('stage'));
   window.__stage = stage;
-  const ctx = { stage, get small() { return window.matchMedia('(max-width: 760px)').matches; } };
+  const ctx = { stage, cells, get small() { return window.matchMedia('(max-width: 760px)').matches; } };
+  const carry = createCarry(document.querySelector('[data-carry]'));
   let setNav = () => {};
   const router = createRouter({
     rooms: ROOMS,
     ctx,
+    carry,
     onEnter: (room) => {
       setNav(room);
+      stage.active(room.id === 'home');
       setFavicon({ room: room.id === 'home' ? 'c' : room.id });
       live.setPage(room.path);
-      stage.clearPeers();
     },
   });
-  setNav = initRoomsNav(ROOMS, router);
+  setNav = initFrame(ROOMS, router);
   initThemeToggle(document.querySelector('[data-theme-toggle]'));
   initHere();
-  initCursor(stage);
   initRoomKeys(ROOMS, router);
   initPalette(() => [
-    ...ROOMS.map((r) => ({ group: 'Rooms', label: r.label, hint: r.numeral, icon: '→', run: () => router.go(r.path) })),
-    { group: 'Do', label: 'Switch light and dark', icon: '◐', run: () => document.querySelector('[data-theme-toggle]').click() },
-    { group: 'Do', label: 'Copy my email', hint: EMAIL, icon: '@', run: () => copy(EMAIL, 'email copied') },
-    { group: 'Do', label: 'Open the resume PDF', hint: 'Google Drive', icon: '↗', run: () => window.open(RESUME.view, '_blank', 'noopener') },
+    ...ROOMS.map((r) => ({ group: 'Rooms', label: r.label, hint: String(ROOMS.indexOf(r) + 1), icon: r.numeral, top: true, run: () => router.go(r.path) })),
+    { group: 'Do', label: 'Copy my email', hint: EMAIL, icon: '@', top: true, run: () => copy(EMAIL, `${EMAIL} copied`) },
+    { group: 'Do', label: 'Open the CV (PDF)', hint: 'Google Drive', icon: '↗', top: true, run: () => window.open(RESUME.view, '_blank', 'noopener') },
+    { group: 'Do', label: 'Switch light and dark', icon: '◐', top: true, run: () => document.querySelector('[data-theme-toggle]').click() },
     { group: 'Do', label: 'A new palette', hint: 'reload', icon: '✳', run: () => location.reload() },
     ...ROOMS.flatMap((r) => (r.commands ? r.commands((p, o) => router.go(p, o)) : [])),
     ...SOCIALS.map((s) => ({ group: 'Elsewhere', label: s.label, icon: '↗', run: () => window.open(s.href, '_blank', 'noopener') })),
   ]);
-  initInteractions({ rooms: ROOMS, router, stage });
-
-  // other people's cursors, on the room you are both in
-  live.on((type, data) => {
-    if (type === 'cur') {
-      const p = live.state.peers.get(data.id);
-      if (data.x >= 0 && data.x <= 1 && data.y >= 0 && data.y <= 1) stage.setPeer(data.id, data.x, data.y, p ? clock(p.tz) : '');
-    } else if (type === 'leave') stage.dropPeer(data);
-  });
+  initInteractions({ router });
+  initPeers();
 
   router.start();
   initLive(router.current?.path || '/');
+
+  // if the faces arrived after the first frame, redraw every cell atlas in them
+  if (late) ready.then(() => { resetAtlases(); window.dispatchEvent(new CustomEvent('themechange', { detail: syncEngineTheme() })); });
 }
 
 boot();

@@ -1,60 +1,68 @@
 /*
- * router.js: rooms, not one long page. Each path is a room; moving between
- * them morphs the stage underneath while the old room's text leaves and the
- * new room's arrives, in the direction you travelled. Real URLs, Back works,
- * and every room can be linked to directly.
+ * router.js: rooms, not one long page. Each path is a room with a real URL.
+ * Moving between rooms is one quick beat: the room you leave is pinned where
+ * it was and fades out in 120 ms, the new one fades in, and its name flies
+ * from the old title to the new one on the carry canvas. Each room keeps its
+ * own scroll position, and Back works.
  */
 
 import { h, reduced } from './core/util.js';
 
-export function createRouter({ rooms, ctx, onEnter }) {
+export function createRouter({ rooms, ctx, onEnter, carry }) {
   const byPath = new Map(rooms.map((r) => [r.path, r]));
   const main = document.getElementById('room');
   const norm = (p) => (p.replace(/\/+$/, '') || '/');
+  const scrolls = new Map();
   let current = null, cleanup = null, token = 0;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   const indexOf = (r) => rooms.indexOf(r);
   const match = (path) => byPath.get(norm(path)) || null;
 
-  async function show(room, { push = true, force = false, url = room.path } = {}) {
+  function show(room, { push = true, force = false, url = room.path } = {}) {
     if (!room || (room === current && !force)) return;
     const my = ++token;
     const dir = current ? Math.sign(indexOf(room) - indexOf(current)) || 1 : 0;
     if (push && location.pathname + location.search !== url) history.pushState({ room: room.id }, '', url);
-    const old = main.querySelector('.view');
+    if (current) scrolls.set(current.id, window.scrollY);
+
+    // the room you are leaving: note its title plate, pin it in place, fade it out
+    const old = main.querySelector('.view:not(.leaving)');
+    const from = old && carry ? carry.measure(old) : null;
     try { cleanup?.(); } catch (e) { console.error(e); }
     cleanup = null;
-    current = room;
-    document.documentElement.dataset.room = room.id;
-    document.title = room.title;
-
-    const view = h('section', { class: `view v-${room.id} entering`, 'aria-label': room.label });
-    view.style.setProperty('--dir', String(dir));
-    ctx.dir = dir;
-    try { cleanup = room.mount(view, ctx) || null; } catch (e) { console.error(e); }
-    onEnter?.(room, dir);
-
-    if (old && !reduced()) {
-      old.style.setProperty('--dir', String(dir));
+    if (old) {
+      old.style.setProperty('--leave-top', `${-window.scrollY}px`);
       old.classList.add('leaving');
       old.setAttribute('aria-hidden', 'true');
       old.inert = true;
-      await new Promise((res) => setTimeout(res, 260));
-      if (my !== token) { old.remove(); view.remove(); return; }
+      setTimeout(() => old.remove(), reduced() ? 0 : 140);
     }
-    old?.remove();
-    main.querySelectorAll('.view').forEach((v) => v !== view && v.remove());
+
+    current = room;
+    document.documentElement.dataset.room = room.id;
+    document.title = room.title;
+    ctx.dir = dir;
+
+    const view = h('section', { class: `view v-${room.id}${old ? ' entering' : ''}`, 'aria-label': room.label });
     main.append(view);
-    requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove('entering')));
-    const focusEl = view.querySelector('[data-focus]') || main;
-    if (old) focusEl.focus({ preventScroll: true });
+    try { cleanup = room.mount(view, ctx) || null; } catch (e) { console.error(e); }
+    onEnter?.(room, dir);
+    window.scrollTo(0, scrolls.get(room.id) || 0);
+
+    if (old) {
+      const to = carry ? carry.measure(view) : null;
+      if (from && to && !reduced()) carry.fly(from, to);
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (my === token) view.classList.remove('entering'); }));
+      (view.querySelector('[data-focus]') || main).focus({ preventScroll: true });
+    }
   }
 
   function go(path, opts = {}) {
     const url = new URL(path, location.origin);
     const room = match(url.pathname);
     if (!room) { location.href = path; return; }
-    show(room, { ...opts, url: url.pathname + url.search });
+    show(room, { ...opts, url: url.pathname + url.search + url.hash });
   }
   ctx.go = go;
 
@@ -78,8 +86,8 @@ export function createRouter({ rooms, ctx, onEnter }) {
     start() {
       // links into the old one-page site (/#writing, /#contact, ...), and browsers that cached its redirects there
       const LEGACY = { work: '/work', projects: '/work', research: '/research', writing: '/writing', blog: '/writing', resume: '/resume', now: '/now', contact: '/now', guestbook: '/guestbook' };
-      const old = norm(location.pathname) === '/' && LEGACY[location.hash.slice(1)];
-      if (old) history.replaceState(null, '', old);
+      const legacy = norm(location.pathname) === '/' && LEGACY[location.hash.slice(1)];
+      if (legacy) history.replaceState(null, '', legacy);
       show(match(location.pathname) || rooms[0], { push: false, url: location.pathname + location.search });
     },
     get current() { return current; },

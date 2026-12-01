@@ -23,9 +23,9 @@
       mask-image: radial-gradient(circle 170px at var(--fx, 50%) var(--fy, 45%), transparent 0 55%, #000 100%); }
     html.lit .dark { opacity: 0; transition: opacity 1.4s var(--ease); }
     .nf { position: fixed; left: var(--gutter); bottom: 9vh; z-index: 4; max-width: 520px; }
-    .nf h1 { font: 400 clamp(72px, 12vw, 180px)/.85 var(--serif); letter-spacing: -.03em; }
+    .nf h1 { font: 400 clamp(72px, 12vw, 180px)/.85 var(--display-35); letter-spacing: -.01em; }
     .nf h1 em { font-style: italic; color: var(--accent); }
-    .nf p { margin: 16px 0 22px; font: 500 12.5px/1.7 var(--mono); color: var(--ink-3); }
+    .nf p { margin: 16px 0 22px; font: 400 11px/1.7 var(--mono); color: var(--ink-3); }
     .nf code { color: var(--ink); }
     .nf .row { display: flex; flex-wrap: wrap; gap: 10px; }
   </style>
@@ -33,7 +33,6 @@
 <body>
   <div class="stage-wrap" aria-hidden="true"><canvas id="stage"></canvas></div>
   <div class="dark" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
   <main class="nf">
     <h1>4<em>0</em>4</h1>
     <p>Nothing lives at <code data-path></code>. Something else does, somewhere in the dark. Find it with your cursor, or press any key to turn the lights on.</p>
@@ -45,7 +44,7 @@
     import { specimenScene } from '/assets/js/stage/scenes/specimen.js';
     import { TOPICS } from '/assets/js/content/topics.js';
     document.querySelector('[data-path]').textContent = location.pathname;
-    try { await Promise.race([document.fonts.load('12px "Geist Mono"'), new Promise((r) => setTimeout(r, 1000))]); } catch {}
+    try { await Promise.race([document.fonts.load('22px "Departure Mono"'), new Promise((r) => setTimeout(r, 1000))]); } catch {}
     syncEngineTheme();
     const stage = new Stage(document.getElementById('stage'));
     const t = TOPICS[Math.floor(Math.random() * TOPICS.length)];

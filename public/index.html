@@ -15,10 +15,9 @@
   <meta property="og:image" content="https://camr.one/photos/pfp.png">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/Redaction_35-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/SchibstedGrotesk-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     (function () {
       var d = document.documentElement;
@@ -36,7 +35,6 @@
         d.dataset.palette = p;
         localStorage.setItem('palette', p);
       } catch (e) { d.dataset.palette = P[Math.floor(Math.random() * P.length)]; }
-      if (/Chrome\//.test(navigator.userAgent)) d.classList.add('liquid');
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('reduce');
       var path = location.pathname.replace(/\/+$/, '') || '/';
       d.dataset.room = { '/': 'home', '/work': 'work', '/research': 'research', '/writing': 'writing', '/resume': 'resume', '/now': 'now', '/guestbook': 'guestbook' }[path] || 'home';
@@ -44,6 +42,13 @@
   </script>
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="stylesheet" href="/assets/css/rooms/home.css">
+  <link rel="stylesheet" href="/assets/css/rooms/work.css">
+  <link rel="stylesheet" href="/assets/css/rooms/research.css">
+  <link rel="stylesheet" href="/assets/css/rooms/writing.css">
+  <link rel="stylesheet" href="/assets/css/rooms/resume.css">
+  <link rel="stylesheet" href="/assets/css/rooms/now.css">
+  <link rel="stylesheet" href="/assets/css/rooms/guestbook.css">
   <link rel="stylesheet" href="/assets/css/mobile.css" media="(max-width: 760px)">
   <script type="importmap">{ "imports": { "esm-env": "/assets/vendor/esm-env.js" } }</script>
   <script type="application/ld+json">
@@ -53,15 +58,18 @@
 <body>
   <a class="skip" href="#room">Skip to content</a>
 
+  <!-- the home field lives here; every other room draws in its own boxes -->
   <div class="stage-wrap" aria-hidden="true"><canvas id="stage"></canvas></div>
-  <div class="vignette" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
+  <!-- the room title carried from one room to the next -->
+  <canvas class="carry" aria-hidden="true" data-carry></canvas>
 
-  <header class="chrome">
-    <a class="mark" href="/" data-link aria-label="camr.one, home"><span class="m-dot" aria-hidden="true"></span><span>camr<i>.</i>one</span></a>
+  <header class="frame">
+    <a class="mark" href="/" aria-label="camr.one, home"><i class="m-dot" aria-hidden="true"></i><span>camr.one</span></a>
     <nav class="rooms" aria-label="Rooms" data-rooms></nav>
-    <div class="chrome-r">
-      <button class="here" type="button" data-here-btn aria-expanded="false" aria-controls="here-pop" title="People here right now"><i aria-hidden="true"></i><b data-here aria-live="polite">1</b><span class="sr-only"> here now</span></button>
+    <div class="frame-r">
+      <button class="here" type="button" data-here-btn aria-expanded="false" aria-controls="here-pop"><i aria-hidden="true"></i><span>here</span><b data-here aria-live="polite">1</b><span class="sr-only"> people on the site now</span></button>
+      <a class="fr-link" href="https://drive.google.com/file/d/1bA9wvTvijX-1a-AKlKjlBSv7kB_Fle-W/view" target="_blank" rel="noopener" data-cv>cv<span aria-hidden="true"> ↗</span><span class="sr-only"> (PDF on Google Drive)</span></a>
+      <button class="fr-link" type="button" data-mail>mail<span class="sr-only">: copy camron@camr.one</span></button>
       <button class="icon-btn mode" type="button" data-theme-toggle aria-label="Switch between light and dark">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -71,31 +79,22 @@
 
   <main id="room" tabindex="-1"></main>
 
-  <nav class="dock-m glass" aria-label="Rooms" data-dock>
-    <button type="button" class="dm-prev" data-dock-prev aria-label="Previous room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button type="button" class="dm-now" data-dock-open aria-haspopup="dialog" aria-controls="picker"><span class="n" data-dock-n>I</span><span class="l" data-dock-l>index</span></button>
-    <button type="button" class="dm-next" data-dock-next aria-label="Next room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <nav class="bar-m" aria-label="Rooms" data-bar>
+    <button type="button" data-bar-prev aria-label="Previous room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button type="button" class="bar-now" data-bar-open aria-haspopup="dialog" aria-controls="index-sheet"><span class="n" data-bar-n>I</span><span class="l" data-bar-l>index</span></button>
+    <button type="button" data-bar-next aria-label="Next room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </nav>
-  <div class="picker" id="picker" role="dialog" aria-modal="true" aria-label="All rooms" data-picker hidden></div>
+  <div class="index-sheet" id="index-sheet" role="dialog" aria-modal="true" aria-label="All rooms" data-sheet hidden></div>
 
-  <div class="cursor" data-cursor aria-hidden="true"><div class="pt"></div><div class="read" data-cursor-read></div></div>
   <div class="toast glass" data-toast role="status"></div>
 
   <div class="palette" data-cmdk hidden role="dialog" aria-modal="true" aria-label="Command menu">
     <div class="box glass">
-      <div class="in"><span class="kbd">⌘K</span><input type="text" data-cmdk-input placeholder="Go anywhere, read any story…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list"></div>
+      <div class="in"><span class="kbd">⌘K</span><input type="text" data-cmdk-input placeholder="Go anywhere, copy the email, open the CV…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list"></div>
       <div class="list" id="palette-list" role="listbox" tabindex="-1" aria-label="Results" data-cmdk-list></div>
       <div class="foot"><span>↑↓ move</span><span>↵ open</span><span>esc close</span></div>
     </div>
   </div>
-
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <filter id="liquid-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.007 0.011" numOctaves="2" seed="11" result="noise"/>
-      <feGaussianBlur in="noise" stdDeviation="2" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </svg>
 
   <noscript>
     <div class="nojs">
