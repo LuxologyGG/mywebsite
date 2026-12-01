@@ -60,15 +60,14 @@ Set secrets with `npx wrangler secret put NAME` (production) or a git-ignored
 
 | Path | Result |
 |---|---|
-| `/projects` | 301 `/#work` |
-| `/contact` | 301 `/#contact` |
+| `/` | `public/index.html` (the shell) |
+| `/work`, `/research`, `/writing`, `/resume`, `/now`, `/guestbook` | `public/index.html`; the client draws the room from the path |
+| `/projects` | 301 `/work` |
+| `/contact` | 301 `/now` |
 | `/overview` | 301 `/resume` |
-| `/blog`, `/blog/`, `/writing` | 301 `/#writing` |
-| `/research` | 301 `/#research` |
-| `/guestbook` | 301 `/#guestbook` |
+| `/blog`, `/blog/` | 301 `/writing` |
 | `/mobile`, `/mobile/` | 301 `/` |
-| `/blog/<anything>` | the file if one exists, else 302 `/#writing` (old SPA links) |
-| `/resume`, `/resume/` | `public/resume/index.html` |
+| `/blog/<anything>` | the file if one exists, else 302 `/writing` (old links) |
 | `/tools`, `/upload`, `/paste` | `public/tools/index.html` |
 | `/paste/<hex id>` | `public/tools/index.html` plus Open Graph tags for that paste (paste API given 2.5 s) |
 | other extension-less paths with no file | `public/404.html` with status 404 (a small inline page if that file is missing) |

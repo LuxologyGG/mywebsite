@@ -1,7 +1,8 @@
 import { escapeAttr, formatRelativeExpiry, shortDate } from "../lib/format.js";
 
 /**
- * Routing for the multi-page site (there is no SPA shell any more).
+ * Routing for the site: one shell (index.html) with seven rooms at real URLs,
+ * plus the tools page, the algae paper and the 404.
  *
  * routeFor() is a pure decision function, so the routing table is testable
  * without the runtime; handlePage() carries the decision out against the
@@ -10,17 +11,21 @@ import { escapeAttr, formatRelativeExpiry, shortDate } from "../lib/format.js";
  * wrangler.toml, otherwise the asset would be served before this code runs.
  */
 
-/** Permanent redirects from the old SPA's routes. Matched with or without a trailing slash. */
+/** Permanent redirects from older routes. Matched with or without a trailing slash. */
 export const REDIRECTS = {
-  "/projects": "/#work",
-  "/contact": "/#contact",
+  "/projects": "/work",
+  "/contact": "/now",
   "/overview": "/resume",
-  "/blog": "/#writing",
-  "/writing": "/#writing",
-  "/research": "/#research",
-  "/guestbook": "/#guestbook",
+  "/blog": "/writing",
   "/mobile": "/",
 };
+
+/**
+ * The site is one shell with seven rooms. Each room has a real URL, and every
+ * one of them serves the same index.html; the client draws the room.
+ */
+export const ROOMS = ["/", "/work", "/research", "/writing", "/resume", "/now", "/guestbook"];
+const SHELL = "/index.html";
 
 const API_EXACT = {
   "/api/upload": "upload",
@@ -75,20 +80,20 @@ export function routeFor(pathname) {
   if (Object.hasOwn(REDIRECTS, path)) {
     return { kind: "redirect", location: REDIRECTS[path], status: 301 };
   }
-  if (path === "/resume") return { kind: "page", asset: "/resume/index.html" };
+  if (path !== "/" && ROOMS.includes(path)) return { kind: "page", asset: SHELL };
   if (path === "/tools" || path === "/upload" || path === "/paste") {
     return { kind: "tools", asset: TOOLS_PAGE, pasteId: null };
   }
   const paste = path.match(/^\/paste\/([A-Fa-f0-9]+)$/);
   if (paste) return { kind: "tools", asset: TOOLS_PAGE, pasteId: paste[1] };
 
-  // Old SPA blog links (/blog/<anything>) land on the writing section unless a
+  // Old SPA blog links (/blog/<anything>) land on the writing room unless a
   // real file now lives there. Temporary, so adding such a file later works.
   if (path.startsWith("/blog/")) {
     return {
       kind: "asset",
       pageLike: true,
-      fallback: { kind: "redirect", location: "/#writing", status: 302 },
+      fallback: { kind: "redirect", location: "/writing", status: 302 },
     };
   }
   return { kind: "asset", pageLike: isPageLike(pathname) };
@@ -113,8 +118,8 @@ const INLINE_404 = `<!doctype html>
 </html>`;
 
 /**
- * Fetches an HTML file from ASSETS by its served URL ("/resume/index.html" is
- * served at "/resume/", "/404.html" at "/404" under the default
+ * Fetches an HTML file from ASSETS by its served URL ("/tools/index.html" is
+ * served at "/tools/", "/404.html" at "/404" under the default
  * html_handling). A redirect between the two forms is followed once. The
  * request is a plain GET, so a conditional 304 can never stand in for a page.
  */

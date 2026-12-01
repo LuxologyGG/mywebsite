@@ -1,52 +1,59 @@
 <!doctype html>
-<html lang="en" data-theme="dark" class="no-js">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Not found · camr.one</title>
+  <title>Lost · camr.one</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#060606">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script>
     (function () {
-      var d = document.documentElement; d.classList.remove('no-js');
+      var d = document.documentElement, P = ['hemoglobin', 'phosphor', 'cobalt', 'amber', 'orchid', 'glacier', 'coral'];
       try { var t = localStorage.getItem('theme'); if (t && t.charAt(0) === '"') t = JSON.parse(t); d.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch (e) {}
+      d.dataset.palette = P[Math.floor(Math.random() * P.length)];
     })();
   </script>
   <link rel="stylesheet" href="/assets/css/site.css">
   <style>
-    .nf { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: end; padding: 0 var(--gutter) 40px; pointer-events: none; }
-    .nf > * { pointer-events: auto; }
-    .nf .row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; }
-    .nf p { max-width: 46ch; font-size: 17px; color: var(--ink-2); margin: 14px 0 0; }
-    .nf code { font: 500 13px var(--mono); color: var(--ink); }
+    body { overflow: hidden; height: 100svh; }
+    /* the room is dark; your cursor is the only torch */
+    .dark { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: var(--bg);
+      -webkit-mask-image: radial-gradient(circle 170px at var(--fx, 50%) var(--fy, 45%), transparent 0 55%, #000 100%);
+      mask-image: radial-gradient(circle 170px at var(--fx, 50%) var(--fy, 45%), transparent 0 55%, #000 100%); }
+    html.lit .dark { opacity: 0; transition: opacity 1.4s var(--ease); }
+    .nf { position: fixed; left: var(--gutter); bottom: 9vh; z-index: 4; max-width: 520px; }
+    .nf h1 { font: 400 clamp(72px, 12vw, 180px)/.85 var(--serif); letter-spacing: -.03em; }
+    .nf h1 em { font-style: italic; color: var(--accent); }
+    .nf p { margin: 16px 0 22px; font: 500 12.5px/1.7 var(--mono); color: var(--ink-3); }
+    .nf code { color: var(--ink); }
+    .nf .row { display: flex; flex-wrap: wrap; gap: 10px; }
   </style>
 </head>
 <body>
-  <div class="field-wrap" aria-hidden="true"><canvas id="field"></canvas></div>
-  <div class="vignette" aria-hidden="true"></div>
+  <div class="stage-wrap" aria-hidden="true"><canvas id="stage"></canvas></div>
+  <div class="dark" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
   <main class="nf">
-    <h1 class="sr-only">404, page not found</h1>
-    <div class="row">
-      <div>
-        <div class="eyebrow"><b>error 404</b> · specimen not found</div>
-        <p>Nothing lives at <code data-path></code>. A few things wandered over to keep you company. Click one, or go back to the field.</p>
-      </div>
-      <div style="display:flex;gap:10px"><a class="btn solid" href="/">Return to the field <span class="arrow" aria-hidden="true">→</span></a><a class="btn" href="/resume">Resume</a></div>
-    </div>
+    <h1>4<em>0</em>4</h1>
+    <p>Nothing lives at <code data-path></code>. Something else does, somewhere in the dark. Find it with your cursor, or press any key to turn the lights on.</p>
+    <div class="row"><a class="btn solid" href="/">back to the plate <span class="arrow" aria-hidden="true">→</span></a><a class="btn" href="/writing">writing</a></div>
   </main>
   <script type="module">
-    import { Field } from '/assets/js/field/field.js';
+    import { Stage } from '/assets/js/stage/stage.js';
+    import { syncEngineTheme } from '/assets/js/theme/palettes.js';
+    import { specimenScene } from '/assets/js/stage/scenes/specimen.js';
+    import { TOPICS } from '/assets/js/content/topics.js';
     document.querySelector('[data-path]').textContent = location.pathname;
-    await Promise.race([document.fonts.load('italic 100px "Instrument Serif"'), document.fonts.load('12px "Geist Mono"'), new Promise((r) => setTimeout(r, 1200))]);
-    new Field(document.getElementById('field'), {
-      count: window.innerWidth < 720 ? 2 : 3, snow: true,
-      theme: document.documentElement.dataset.theme,
-      name: [[{ text: '4' }, { text: '0', italic: true }, { text: '4' }]],
-      nameArea: () => ({ left: 0.06, top: 0.12, width: window.innerWidth < 720 ? 0.8 : 0.5, maxHeight: 0.5 }),
-      onOpen: (t) => { location.href = `/?t=${t.id}#story`; },
-    });
+    try { await Promise.race([document.fonts.load('12px "Geist Mono"'), new Promise((r) => setTimeout(r, 1000))]); } catch {}
+    syncEngineTheme();
+    const stage = new Stage(document.getElementById('stage'));
+    const t = TOPICS[Math.floor(Math.random() * TOPICS.length)];
+    stage.setScene(specimenScene(t, { onOpen: (topic) => { location.href = `/?t=${topic.id}#story`; } }));
+    const root = document.documentElement;
+    addEventListener('pointermove', (e) => { root.style.setProperty('--fx', `${e.clientX}px`); root.style.setProperty('--fy', `${e.clientY}px`); }, { passive: true });
+    addEventListener('keydown', () => root.classList.add('lit'), { once: true });
+    if (matchMedia('(hover: none)').matches) setTimeout(() => root.classList.add('lit'), 1600);
   </script>
 </body>
 </html>

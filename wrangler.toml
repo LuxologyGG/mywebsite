@@ -28,9 +28,11 @@ run_worker_first = [
   "/mobile", "/mobile/",
   "/upload", "/upload/",
   "/paste", "/paste/*",
+  # The rooms of the one-page shell; each serves index.html.
+  "/work", "/work/", "/now", "/now/", "/resume", "/resume/",
   # Served directly at the slash-less URL the pages link to (no 307 hop);
-  # "/resume/" and "/tools/" stay asset-first.
-  "/resume", "/tools",
+  # "/tools/" stays asset-first.
+  "/tools",
 ]
 
 # One global SiteRoom (idFromName("site")) holds views, visitors, the

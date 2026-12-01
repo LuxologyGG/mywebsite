@@ -11,7 +11,13 @@
   <script>
     (function () {
       var d = document.documentElement; d.classList.remove('no-js');
-      try { var t = localStorage.getItem('theme'); if (t && t.charAt(0) === '"') t = JSON.parse(t); d.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch (e) {}
+      var P = ['hemoglobin', 'phosphor', 'cobalt', 'amber', 'orchid', 'glacier', 'coral'];
+      try {
+        var t = localStorage.getItem('theme'); if (t && t.charAt(0) === '"') t = JSON.parse(t); d.dataset.theme = t === 'light' ? 'light' : 'dark';
+        var last = localStorage.getItem('palette'), pool = P.filter(function (x) { return x !== last; });
+        d.dataset.palette = pool[Math.floor(Math.random() * pool.length)];
+        localStorage.setItem('palette', d.dataset.palette);
+      } catch (e) { d.dataset.palette = P[0]; }
       if (/Chrome\//.test(navigator.userAgent)) d.classList.add('liquid');
     })();
   </script>
@@ -32,7 +38,7 @@
       <span></span>
       <div class="top-right">
         <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-        <a class="btn small" href="/">back to the field</a>
+        <a class="btn small" href="/">back home</a>
       </div>
     </div>
   </header>

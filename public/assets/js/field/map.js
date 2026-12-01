@@ -44,7 +44,7 @@ function loadImg(src) {
 
 function setup(canvas, opts) {
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 320;
-  const e = new AsciiCanvas(canvas, { cellW: opts.cellW || 7, cellH: opts.cellH || 9, transparent: true, grid: false, theme: opts.theme || document.documentElement.dataset.theme });
+  const e = new AsciiCanvas(canvas, { cellW: opts.cellW || 7, cellH: opts.cellH || 9, transparent: true, grid: false, theme: opts.theme || document.documentElement.dataset.engineTheme || document.documentElement.dataset.theme });
   e.resize(W, H);
   // the engine settles the real (possibly fractional) cell size for this screen
   const { cellW, cellH } = e;

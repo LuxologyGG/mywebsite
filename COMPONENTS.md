@@ -7,9 +7,10 @@ Everything below is self-hosted under `public/assets/` unless noted; the site ma
 
 | What | Version | Where | License | Notes |
 |---|---|---|---|---|
-| GSAP core, ScrollTrigger, SplitText | 3.15.1 | `public/assets/vendor/` | GSAP Standard "no charge" license (https://gsap.com/standard-license) | Section headline reveals, counters, small entrances. |
-| Lenis | 1.3.30 | `public/assets/vendor/lenis.min.js` | MIT | Smooth scroll, driven from the GSAP ticker. |
-| NumberFlow (vanilla `<number-flow>`) | 0.6.2 | `public/assets/vendor/number-flow/` | MIT | Live counters. `esm-env` is replaced by a three-line shim (`esm-env.js`) through an import map, so no bundler is needed. |
+| NumberFlow (vanilla `<number-flow>`) | 0.6.2 | `public/assets/vendor/number-flow/` | MIT | The live counters in the now room. `esm-env` is replaced by a three-line shim (`esm-env.js`) through an import map, so no bundler is needed. |
+
+GSAP and Lenis were removed with the move to rooms: nothing scrolls, and every transition is CSS
+or the stage's own morph.
 
 ## Fonts (SIL Open Font License 1.1)
 
@@ -33,16 +34,13 @@ keyless request with an "API KEY REQUIRED" tile, so they are no longer used anyw
 | Piece | Code | Idea credited to |
 |---|---|---|
 | Character-cell renderer (`field/engine.js`, `field/gl.js`) | Original | Technique (cells sampled against shapes, light skin gets sparse glyphs) from [ascii-koi](https://github.com/pursurer/ascii-koi) (MIT) and [pocketstudio's ascii animals](https://www.pocketstudio.design/ascii-animals-app) |
+| The stage: one canvas under every room, morphing between scenes (`stage/*.js`) | Original | The same two references |
 | 31 procedural specimens (`field/motifs-*.js`) | Original | Each one is a topic from Camron's own list |
+| The Homa bird in characters (`content/homa-mark.js`, `stage/raster.js`) | Original rasterizer | Homa's own mark, from homa.bio |
 | Liquid glass (`#liquid-glass` SVG filter used as `backdrop-filter`) | Original markup | The feTurbulence + feDisplacementMap recipe seen on pocketstudio |
-| Presence chips with each visitor's local time, reactions, guestbook | Original | [ewan.my](https://ewan.my) |
-| Progressive-blur header, live clocks | Original CSS | phantom.land |
-| Cursor reticle that locks onto targets | Original | React Bits Crosshair / TargetCursor (MIT + Commons Clause, not copied) |
-| Spotlight border on cards | Original | React Bits SpotlightCard (not copied) |
-| Writing list preview that follows the pointer | Original | Smooth UI hover-image-list (MIT, not copied) |
-| Sliding segmented thumb | Original | transitions.dev tabs (not copied) |
-| Section rail | Original | Kokonut UI scroll-index (MIT, not copied) |
-| Command palette, story links | Original | Quartz search and popovers (MIT, not copied) |
+| Live presence, cursors with each visitor's local time, reactions, guestbook | Original | [ewan.my](https://ewan.my) |
+| Cursor that changes shape per room | Original | React Bits Crosshair / TargetCursor (MIT + Commons Clause, not copied) |
+| Command palette | Original | Quartz search and popovers (MIT, not copied) |
 
 No component source was copied verbatim; where a library's approach was used, the code above was
-written for this site's vanilla, no-build setup.
+written for this site's vanilla, no-build setup. None of this is credited on the site itself.
