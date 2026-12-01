@@ -22,7 +22,7 @@ export default {
 
     let comments = [], counts = {}, page = 0;
     const board = h('ol', { class: 'notes', 'aria-label': 'Notes on the wall' });
-    const reacts = h('div', { class: 'g-reacts', role: 'group', 'aria-label': 'Reactions', 'data-in': '', style: '--i:2' });
+    const reacts = h('div', { class: 'g-reacts', role: 'group', 'aria-label': 'Reactions', 'data-in': '', 'data-noswipe': '', style: '--i:2' });
     const pager = h('button', { class: 'g-more', type: 'button', hidden: true, 'data-in': '', style: '--i:5' });
     const name = h('input', { class: 'g-name', name: 'name', maxlength: '32', autocomplete: 'nickname', placeholder: 'name', 'aria-label': 'Your name (optional)' });
     const body = h('input', { class: 'g-body', name: 'body', maxlength: '400', autocomplete: 'off', placeholder: 'leave a note on the wall', 'aria-label': 'Your note', required: true });
@@ -57,6 +57,7 @@ export default {
       if (!small) drag(el);
       return el;
     };
+    let top = 10;
     const drag = (el) => {
       let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
       el.addEventListener('pointerdown', (e) => {
@@ -64,13 +65,12 @@ export default {
         on = true; sx = e.clientX; sy = e.clientY;
         const m = (el.style.translate || '0px 0px').split(' ').map(parseFloat);
         ox = m[0] || 0; oy = m[1] || 0;
+        el.style.zIndex = String(++top); // last moved sits on top; moving it in the DOM would drop the capture
         el.setPointerCapture(e.pointerId); el.classList.add('held');
-        board.append(el.parentElement === board ? el : el); // last moved sits on top
-        board.appendChild(el);
       });
       el.addEventListener('pointermove', (e) => { if (on) el.style.translate = `${ox + e.clientX - sx}px ${oy + e.clientY - sy}px`; });
       const up = () => { on = false; el.classList.remove('held'); };
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     };
     const render = () => {
       const start = page * PAGE;

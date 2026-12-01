@@ -10,7 +10,7 @@ import { clamp, hash2, mix, noise2 } from '../../field/sdf.js';
 
 export function signalScene() {
   let cx = 0, cy = 0, R = 10, music = 0, musicT = 0;
-  let blips = [];
+  let blips = [], S = null;
   const G = {};
 
   const layout = (st) => {
@@ -23,15 +23,15 @@ export function signalScene() {
   return {
     id: 'signal',
     lightR: 18,
-    enter(st) { layout(st); },
+    enter(st) { S = st; layout(st); },
     resize(st) { layout(st); },
     /* [{ bearing (radians, 0 = east), dist (0..1), label, you }] */
-    setBlips(list) { blips = list.map((b) => ({ ...b, glow: 0 })); },
-    setMusic(on) { musicT = on ? 1 : 0; },
+    setBlips(list) { blips = list.map((b) => ({ ...b, glow: 0 })); S?.invalidate?.(); },
+    setMusic(on) { musicT = on ? 1 : 0; S?.invalidate?.(); },
     draw(st, t, dt) {
       const e = st.e;
       const { cols, rows, aspect } = e;
-      music = mix(music, musicT, 0.04);
+      music = st.still ? musicT : mix(music, musicT, 0.04);
       // ink on paper needs more weight than light on glass
       const L = e.isLight ? 1.8 : 1, A = (a) => Math.min(1, a * L);
       const sweep = (t * 0.9) % (Math.PI * 2);

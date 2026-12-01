@@ -25,7 +25,7 @@ async function boot() {
   syncEngineTheme();
   const stage = new Stage(document.getElementById('stage'));
   window.__stage = stage;
-  const ctx = { stage, get small() { return window.innerWidth < 760; } };
+  const ctx = { stage, get small() { return window.matchMedia('(max-width: 760px)').matches; } };
   let setNav = () => {};
   const router = createRouter({
     rooms: ROOMS,

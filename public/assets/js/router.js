@@ -66,6 +66,8 @@ export function createRouter({ rooms, ctx, onEnter }) {
     if (url.origin !== location.origin) return;
     const room = match(url.pathname);
     if (!room) return;
+    // an in-page anchor (the skip link) is the browser's job
+    if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
     e.preventDefault();
     show(room, { url: url.pathname + url.search, force: room === current && url.search !== location.search });
   });
@@ -73,7 +75,13 @@ export function createRouter({ rooms, ctx, onEnter }) {
 
   return {
     go,
-    start() { show(match(location.pathname) || rooms[0], { push: false, url: location.pathname + location.search }); },
+    start() {
+      // links into the old one-page site (/#writing, /#contact, ...), and browsers that cached its redirects there
+      const LEGACY = { work: '/work', projects: '/work', research: '/research', writing: '/writing', blog: '/writing', resume: '/resume', now: '/now', contact: '/now', guestbook: '/guestbook' };
+      const old = norm(location.pathname) === '/' && LEGACY[location.hash.slice(1)];
+      if (old) history.replaceState(null, '', old);
+      show(match(location.pathname) || rooms[0], { push: false, url: location.pathname + location.search });
+    },
     get current() { return current; },
     step(k) { const i = indexOf(current); const r = rooms[(i + k + rooms.length) % rooms.length]; show(r, { url: r.path }); },
     match,

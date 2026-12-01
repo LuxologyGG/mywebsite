@@ -19,6 +19,7 @@ export function lifelineScene({ entries = [], active = 0, onPick } = {}) {
   let GAP = 22, scroll = 0, scrollT = 0, drag = 0, Y0 = 0, focusX = 0;
   let spec = null, morph = null, pendingFrom = null;
   let moved = 0, releasedAt = 0, wasDrag = false; // a drag must not also count as a click
+  let S = null;
   let mx = 0, my = 0, mR = 10;
   const G = {};
 
@@ -38,33 +39,40 @@ export function lifelineScene({ entries = [], active = 0, onPick } = {}) {
   return {
     id: 'lifeline',
     lightR: 22,
-    enter(st) { layout(st); makeFor(A); },
+    enter(st) { S = st; layout(st); makeFor(A); },
     resize(st) { layout(st); },
     setActive(i) {
       i = clamp(i, 0, list.length - 1);
+      scrollT = i * GAP - focusX; // re-aim even when it is the same beat (after a drag that went nowhere)
+      S?.invalidate?.();
       if (i === A && spec) return;
       pendingFrom = spec;
       A = i;
-      scrollT = A * GAP - focusX;
       makeFor(A);
     },
     get active() { return A; },
     nudge(dxWorld) { drag += dxWorld; moved += Math.abs(dxWorld); },
     release() {
       const pos = (scroll + drag + focusX) / GAP;
-      scroll += drag; scrollT = scroll; drag = 0;
+      scroll += drag; drag = 0;
       wasDrag = moved > 0.8; moved = 0; releasedAt = performance.now();
+      // a plain click is click()'s to handle; just settle back on the current beat
+      if (!wasDrag) { scrollT = A * GAP - focusX; S?.invalidate?.(); return; }
       const i = clamp(Math.round(pos), 0, list.length - 1);
+      scrollT = i * GAP - focusX;
       onPick?.(i);
+      S?.invalidate?.();
     },
     gap: () => GAP,
     draw(st, t, dt) {
       const e = st.e, P = st.P;
       const { cols, rows, aspect } = e;
-      scroll = mix(scroll, scrollT, 0.09);
+      // eased per second, not per frame, so it settles as fast at 30fps as at 60
+      scroll = st.still ? scrollT : mix(scroll, scrollT, 1 - Math.pow(0.91, Math.min(dt, 0.1) * 60));
       const off = scroll + drag;
 
       // the specimen: pour the last one into this one, then let it live
+      if (pendingFrom && st.still) { pendingFrom = null; morph = null; } // motion off: just swap
       if (pendingFrom) {
         const box = { c0: Math.floor(mx - mR * 1.3), c1: Math.ceil(mx + mR * 1.3), r0: Math.floor((my - mR * 1.3) / aspect), r1: Math.ceil((my + mR * 1.3) / aspect) };
         e.begin(t); e.drawSpecimen(pendingFrom, pendingFrom.motif, {}); const from = snapshot(e, box);

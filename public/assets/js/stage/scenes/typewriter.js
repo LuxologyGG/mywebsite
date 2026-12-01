@@ -10,7 +10,7 @@ import { coverage, textPainter } from '../raster.js';
 
 export function typewriterScene({ letter = '¶' } = {}) {
   let rect = null, cur = null, prev = null, k = 1, want = letter, have = null;
-  let margin = 0;
+  let margin = 0, S = null;
   const RG = [...RAMP].map((ch) => gi(ch));
   const cache = new Map();
 
@@ -29,16 +29,16 @@ export function typewriterScene({ letter = '¶' } = {}) {
   return {
     id: 'typewriter',
     lightR: 24,
-    enter(st) { layout(st); },
+    enter(st) { S = st; layout(st); },
     resize(st) { layout(st); },
-    setLetter(ch) { want = (ch || '¶').slice(0, 1); },
+    setLetter(ch) { want = (ch || '¶').slice(0, 1); S?.invalidate?.(); },
     draw(st, t, dt) {
       const e = st.e, P = st.P;
       const { cols, rows, aspect } = e;
       if (want !== have) {
         prev = cur; cur = glyphCov(st, want); have = want; k = prev ? 0 : 1;
       }
-      k = Math.min(1, k + dt * 2.4);
+      k = st.still ? 1 : Math.min(1, k + dt * 2.4);
 
       // ruled paper: a line every third row, the margin in the accent
       const ruleC = grey(0.5);

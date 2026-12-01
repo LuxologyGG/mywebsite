@@ -12,10 +12,13 @@ import { addSurface, reducedMotion } from '../field/loop.js';
 import { clamp, mix } from '../field/sdf.js';
 import { snapshot, makeMorph, drawMorph } from './morph-core.js';
 
+/* the same test mobile.css loads under, so the phone layout and phone cells always agree */
+const isSmall = () => window.matchMedia('(max-width: 760px)').matches;
+
 export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
-    this.small = window.innerWidth < 760;
+    this.small = isSmall();
     this.e = new AsciiCanvas(canvas, { cellW: this.small ? 8 : 10, cellH: this.small ? 10 : 12, ripples: true, webgl: true });
     this.P = { x: 0, y: 0, on: false, down: false, cx: 0, cy: 0, touch: false };
     this.scene = null;
@@ -60,7 +63,8 @@ export class Stage {
     this._down = (e) => { P.down = true; if (e.pointerType === 'touch') this._move(e); this.scene?.press?.(this, e, true); };
     this._up = (e) => { P.down = false; if (P.touch) P.on = false; this.scene?.press?.(this, e, false); };
     this._click = (e) => {
-      if (!onPlate(e.target)) return;
+      // keyboard-activated clicks and clicks on controls belong to the control, never the plate
+      if (e.detail === 0 || !onPlate(e.target) || e.target.closest?.('a, button, input, textarea, select, summary, label')) return;
       if (this.scene?.click?.(this, e)) { if (this.still) this.redrawSoon(); return; }
       const [x, y] = this.toWorld(e.clientX, e.clientY);
       if (!this.still) this.e.drop(x, y, 3.2, 2.2);
@@ -140,7 +144,8 @@ export class Stage {
   resize() {
     const e = this.e;
     const w = window.innerWidth, h = window.innerHeight;
-    this.small = w < 760;
+    const small = isSmall();
+    if (small !== this.small) { this.small = small; e.baseW = small ? 8 : 10; e.baseH = small ? 10 : 12; }
     e.resize(w, h);
     this.morph = null;
     this.scene?.resize?.(this);
@@ -159,6 +164,8 @@ export class Stage {
     this.finish();
     e.render();
   }
+  /* a scene changed state outside a frame: with motion off, nothing else would draw it */
+  invalidate() { if (this.still) this.redrawSoon(); }
   redrawSoon() {
     if (this._rq) return;
     this._rq = requestAnimationFrame(() => { this._rq = 0; this.redraw(); });

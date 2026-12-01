@@ -28,7 +28,7 @@
         var t = localStorage.getItem('theme');
         if (t && t.charAt(0) === '"') t = JSON.parse(t);
         d.dataset.theme = t === 'light' || t === 'dark' ? t : 'dark';
-        var m = localStorage.getItem('motion'); if (m === 'off' || m === '"off"') d.dataset.motion = 'off';
+        localStorage.removeItem('motion'); // the old pause switch is gone; nobody stays stuck in still mode
         // a new tint every visit (never the same twice in a row); ?palette=name pins one
         var q = new URLSearchParams(location.search).get('palette'), last = localStorage.getItem('palette');
         var pool = P.filter(function (x) { return x !== last; });
@@ -69,7 +69,7 @@
     <div class="here-pop glass" id="here-pop" data-here-pop hidden></div>
   </header>
 
-  <main id="room" tabindex="-1" data-plate></main>
+  <main id="room" tabindex="-1"></main>
 
   <nav class="dock-m glass" aria-label="Rooms" data-dock>
     <button type="button" class="dm-prev" data-dock-prev aria-label="Previous room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>

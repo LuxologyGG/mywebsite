@@ -40,7 +40,7 @@ export function wallScene() {
     enter(st) { place(st); },
     resize(st) { place(st); },
     /* [{ id, name, fresh }] newest first */
-    setNames(list) { names = list.filter((n) => n.name && n.name !== 'anonymous'); if (st0) place(st0); },
+    setNames(list) { names = list.filter((n) => n.name && n.name !== 'anonymous'); if (st0) { place(st0); st0.invalidate?.(); } },
     draw(st, t, dt) {
       const e = st.e, P = st.P;
       const { cols, rows, aspect } = e;
@@ -64,7 +64,7 @@ export function wallScene() {
       }
       // signatures
       for (const s of sigs) {
-        s.reveal = Math.min(1, s.reveal + dt * (s.fresh ? 0.55 : 2));
+        s.reveal = st.still ? 1 : Math.min(1, s.reveal + dt * (s.fresh ? 0.55 : 2));
         const { res } = s;
         if (!res.box) continue;
         const { box, cols: rc, x: ox, y: oy, cov } = res;

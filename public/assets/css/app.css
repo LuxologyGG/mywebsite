@@ -185,6 +185,8 @@ html.idle:not(:has(.chrome:hover, .chrome:focus-within)) .chrome { opacity: .28;
 .cv-l { margin: 8px 0 0; font-size: 14px; }
 .cv-strip { position: absolute; left: 0; right: 0; top: 58vh; height: 24vh; cursor: grab; touch-action: pan-y; pointer-events: auto; }
 .cv-strip.grab { cursor: grabbing; }
+/* sideways trackpad scrolls drive the trace here, not the browser's back/forward swipe */
+html[data-room='resume'], html[data-room='resume'] body { overscroll-behavior-x: none; }
 .cv-nav { position: absolute; left: 50%; bottom: 4vh; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; }
 .cv-count { font: 500 12px var(--mono); color: var(--ink-2); min-width: 64px; text-align: center; }
 .cv-nav .icon-btn[disabled] { opacity: .3; pointer-events: none; }

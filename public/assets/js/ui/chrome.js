@@ -20,7 +20,7 @@ export function initRoomsNav(rooms, router) {
     h('ol', { class: 'pk-list' }, ...rooms.map((r) => h('li', {}, h('a', { href: r.path, dataset: { room: r.id } }, h('span', { class: 'pk-n', text: r.numeral }), h('span', { class: 'pk-l', text: r.label }))))),
     h('button', { class: 'icon-btn pk-x', type: 'button', 'aria-label': 'Close', 'data-picker-close': '', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
   let pickerFrom = null;
-  const openPicker = () => { pickerFrom = document.activeElement; picker.hidden = false; picker.querySelector('[aria-current="page"]')?.focus() || picker.querySelector('a')?.focus(); };
+  const openPicker = () => { pickerFrom = document.activeElement; picker.hidden = false; (picker.querySelector('[aria-current="page"]') || picker.querySelector('a'))?.focus(); };
   const closePicker = () => { if (picker.hidden) return; picker.hidden = true; pickerFrom?.focus?.({ preventScroll: true }); };
   $('[data-dock-open]').addEventListener('click', openPicker);
   $('[data-dock-prev]').addEventListener('click', () => router.step(-1));
@@ -107,10 +107,16 @@ export function initRoomKeys(rooms, router) {
     if (n >= 1 && n <= rooms.length) { e.preventDefault(); router.go(rooms[n - 1].path); }
   });
   // phones: swipe sideways between rooms (not on things that scroll or drag sideways)
+  const scrollsSideways = (el) => {
+    for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+    }
+    return false;
+  };
   let sx = 0, sy = 0, st = 0, ok = false;
   window.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
-    ok = e.touches.length === 1 && !e.target.closest?.('[data-noswipe], input, textarea, .picker:not([hidden])');
+    ok = e.touches.length === 1 && !e.target.closest?.('[data-noswipe], input, textarea, .picker:not([hidden])') && !scrollsSideways(e.target);
     sx = t.clientX; sy = t.clientY; st = performance.now();
   }, { passive: true });
   window.addEventListener('touchend', (e) => {

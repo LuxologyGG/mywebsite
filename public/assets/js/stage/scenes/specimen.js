@@ -92,8 +92,9 @@ export function specimenScene(topic, { onOpen, onHover } = {}) {
     press(st, ev, down) {
       if (!down && charge > 0.25) { st.e.drop(s.x, s.y, 4 + charge * 6, 3 + charge * 4); charge = 0; }
     },
-    click(st) {
-      if (!hovered) return false;
+    click(st, ev) {
+      // test the tap itself: on touch the pointer is already gone by the time the click lands
+      if (!(ev ? st.pick(...st.toWorld(ev.clientX, ev.clientY)) === 0 : hovered)) return false;
       s.kick = 1;
       st.e.drop(s.x, s.y, 2.4, 3);
       onOpen?.(topic);

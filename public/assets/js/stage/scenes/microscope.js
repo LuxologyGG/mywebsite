@@ -12,6 +12,7 @@ import { makeSpecimen, localPointer, stamp } from './specimen.js';
 export function microscopeScene({ motif = 'rbc', key = 'slide' } = {}) {
   let cx = 0, cy = 0, R = 10, zoom = 1, zoomT = 1;
   let focus = 0.2, focusT = 1, pending = null;
+  let S = null;
   let s = makeSpecimen(motif, key);
   let cells = [];
   const G = {};
@@ -36,25 +37,33 @@ export function microscopeScene({ motif = 'rbc', key = 'slide' } = {}) {
   return {
     id: 'microscope',
     lightR: 20,
-    enter(st) { layout(st); fit(); },
+    enter(st) { S = st; layout(st); fit(); },
     resize(st) { layout(st); fit(); },
     /* rack focus out, swap the slide, rack back in */
     setSlide(m, k) {
       if (m === s.motifId && k === key) return;
       pending = { m, k };
       focusT = 0.08;
+      S?.invalidate?.();
     },
     wheel(st, ev) {
       const P = st.P;
       if (Math.hypot(P.x - cx, P.y - cy) > R) return;
       zoomT = clamp(zoomT * (ev.deltaY > 0 ? 0.92 : 1.08), 0.6, 1.9);
+      S?.invalidate?.();
     },
     draw(st, t, dt) {
       const e = st.e, P = st.P;
       const { cols, rows, aspect } = e;
-      focus = mix(focus, focusT, focusT < focus ? 0.22 : 0.07);
-      if (pending && focus < 0.2) { s = makeSpecimen(pending.m, pending.k); key = pending.k; pending = null; focusT = 1; }
-      zoom = mix(zoom, zoomT, 0.12);
+      if (st.still) {
+        // motion off: no focus pull, the new slide is simply there
+        if (pending) { s = makeSpecimen(pending.m, pending.k); key = pending.k; pending = null; }
+        focus = focusT = 1; zoom = zoomT;
+      } else {
+        focus = mix(focus, focusT, focusT < focus ? 0.22 : 0.07);
+        if (pending && focus < 0.2) { s = makeSpecimen(pending.m, pending.k); key = pending.k; pending = null; focusT = 1; }
+        zoom = mix(zoom, zoomT, 0.12);
+      }
       fit();
 
       // the fine-focus scale, standing beside the lens

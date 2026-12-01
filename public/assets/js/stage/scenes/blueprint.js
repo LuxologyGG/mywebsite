@@ -21,7 +21,7 @@ const HATCH = [
 ];
 
 export function blueprintScene({ onBird, onHover } = {}) {
-  let bird = null, eye = null, hovered = false, hatch = 0, hatchT = 0;
+  let bird = null, eye = null, hovered = false, hatch = 0, hatchT = 0, S = null;
   let lx = 0, ly = 0; // eye offset, in cells
   const G = {};
 
@@ -45,15 +45,15 @@ export function blueprintScene({ onBird, onHover } = {}) {
   return {
     id: 'blueprint',
     lightR: 22,
-    enter(st) { build(st); },
+    enter(st) { S = st; build(st); },
     resize(st) { build(st); },
-    setHatch(i) { if (i !== hatch) { hatch = ((i % HATCH.length) + HATCH.length) % HATCH.length; hatchT = 0; } },
+    setHatch(i) { if (i !== hatch) { hatch = ((i % HATCH.length) + HATCH.length) % HATCH.length; hatchT = 0; S?.invalidate?.(); } },
     draw(st, t, dt) {
       const e = st.e, P = st.P;
       const { cols, rows, aspect } = e;
       const hov = st.hit === 0;
       if (hov !== hovered) { hovered = hov; st.setHot(hov); onHover?.(hov); }
-      hatchT = Math.min(1, hatchT + dt * 2.5);
+      hatchT = st.still ? 1 : Math.min(1, hatchT + dt * 2.5);
 
       // construction lines on the engine's own plate grid (its '+' crosses sit on these)
       const lineC = red(0.55);
@@ -139,8 +139,9 @@ export function blueprintScene({ onBird, onHover } = {}) {
         e.text(2, pr - 1, ys, grey(0.7), 0.85);
       }
     },
-    click(st) {
-      if (!hovered) return false;
+    click(st, ev) {
+      // test the tap itself: on touch the pointer is already gone by the time the click lands
+      if (!(ev ? st.pick(...st.toWorld(ev.clientX, ev.clientY)) === 0 : hovered)) return false;
       st.e.drop(st.P.x, st.P.y, 3, 3);
       onBird?.();
       return true;

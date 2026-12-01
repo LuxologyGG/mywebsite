@@ -22,7 +22,7 @@ export default {
     const list = h('ol', { class: 'essays', 'aria-label': 'Essays and posts' });
     const carriage = h('p', { class: 'carriage', 'aria-hidden': 'true' }, h('span', { class: 'cr-t' }), h('span', { class: 'caret', text: '▍' }));
     const crText = carriage.firstElementChild;
-    const keys = h('div', { class: 'keys', role: 'group', 'aria-label': 'Filter by where it was published', 'data-in': '', style: '--i:2' },
+    const keys = h('div', { class: 'keys', role: 'group', 'aria-label': 'Filter by where it was published', 'data-in': '', 'data-noswipe': '', style: '--i:2' },
       ...[['all', 'all'], ['homa', 'homa.bio'], ['linkedin', 'linkedin'], ['local', 'here']].map(([k, label]) =>
         h('button', { type: 'button', class: 'key', 'aria-pressed': String(k === 'all'), dataset: { k } }, label)));
 

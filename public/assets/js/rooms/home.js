@@ -105,10 +105,10 @@ export default {
       }
     };
     document.addEventListener('keydown', onKey);
-    if (openOnMount || (new URLSearchParams(location.search).get('t') && location.hash === '#story')) setTimeout(openStory, 650);
+    const storyT = openOnMount || (new URLSearchParams(location.search).get('t') && location.hash === '#story') ? setTimeout(openStory, 650) : 0;
     openOnMount = false;
 
-    return () => { document.removeEventListener('keydown', onKey); stage.setDim(1); };
+    return () => { clearTimeout(storyT); document.removeEventListener('keydown', onKey); stage.setDim(1); };
   },
   /* the palette lists every story */
   commands(go) {
