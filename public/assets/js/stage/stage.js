@@ -28,6 +28,7 @@ export class Stage {
     this.hot = false;
     this.hit = -1;
     this.on = true;
+    this.lastInput = 0;
     this.still = reducedMotion();
     this._bind();
     this.resize();
@@ -50,11 +51,12 @@ export class Stage {
       const [x, y] = this.toWorld(e.clientX, e.clientY);
       P.x = x; P.y = y; P.on = true; P.cx = e.clientX; P.cy = e.clientY;
       P.touch = e.pointerType === 'touch';
+      this.wake();
       this.scene?.pointer?.(this, e);
       if (this.still) this.redrawSoon();
     };
     this._leave = () => { P.on = false; this.setHot(false); if (this.still) this.redrawSoon(); };
-    this._down = (e) => { if (!this.on) return; P.down = true; if (e.pointerType === 'touch') this._move(e); this.scene?.press?.(this, e, true); };
+    this._down = (e) => { if (!this.on) return; this.wake(); P.down = true; if (e.pointerType === 'touch') this._move(e); this.scene?.press?.(this, e, true); };
     this._up = (e) => { P.down = false; if (P.touch) P.on = false; if (this.on) this.scene?.press?.(this, e, false); };
     this._click = (e) => {
       // keyboard-activated clicks and clicks on controls belong to the control, never the field
@@ -89,6 +91,9 @@ export class Stage {
     }
     return -1;
   }
+
+  /* someone is here: full frame rate until three quiet seconds have passed */
+  wake() { this.lastInput = performance.now(); if (this.surface && this.surface.fps !== 60) this.surface.fps = 60; }
 
   setHot(v) {
     if (v === this.hot) return;
@@ -151,6 +156,8 @@ export class Stage {
   frame(t, dt) {
     if (this.still || !this.scene || !this.on) return;
     this.t = t;
+    // a field nobody is touching moves slowly: 30 fps looks the same and costs half
+    if (this.surface.fps === 60 && performance.now() - this.lastInput > 3000) this.surface.fps = 30;
     const e = this.e;
     e.dim = mix(e.dim, this.dimTarget, 0.07);
     this.lightK = mix(this.lightK, this.P.on ? 1 : 0, 0.06);
