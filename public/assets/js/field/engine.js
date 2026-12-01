@@ -33,9 +33,14 @@ const STROKE_BOX = ['─', '╲', '│', '╱'];
 const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶';
 
 export const THEMES = {
-  dark: { bg: '#060606', lit: '#141412', fg: '#f2f0e9', red: '#ff4b36', grid: 0.075, shadow: '#000000' },
-  light: { bg: '#ecebe5', lit: '#f8f7f2', fg: '#121210', red: '#c4180f', grid: 0.11, shadow: '#b9b8b1' },
+  dark: { mode: 'dark', bg: '#060606', lit: '#141412', fg: '#f2f0e9', red: '#ff4b36', grid: 0.075, shadow: '#000000' },
+  light: { mode: 'light', bg: '#ecebe5', lit: '#f8f7f2', fg: '#121210', red: '#c4180f', grid: 0.11, shadow: '#b9b8b1' },
 };
+
+/* The site picks a palette per visit (see theme/palettes.js) and registers it
+ * here under its own name; "red" is whatever the palette's accent is. */
+export function registerTheme(name, def) { THEMES[name] = def; return name; }
+const currentThemeName = () => document.documentElement.dataset.engineTheme || document.documentElement.dataset.theme || 'dark';
 
 const GREYS = 16, REDS = 8, COLORS = GREYS + REDS;
 export const grey = (t) => clamp(Math.round(t * (GREYS - 1)), 0, GREYS - 1);
@@ -128,7 +133,7 @@ export class AsciiCanvas {
     this.cellW = this.baseW;
     this.cellH = this.baseH;
     this.maxDpr = opts.maxDpr || 2;
-    this.theme = opts.theme || document.documentElement.dataset.theme || 'dark';
+    this.theme = opts.theme && THEMES[opts.theme] ? opts.theme : currentThemeName();
     this.font = opts.font || '"Geist Mono", ui-monospace, Menlo, monospace';
     this.ink = opts.ink || 'ascii';
     this.grid = opts.grid !== false;
@@ -140,8 +145,10 @@ export class AsciiCanvas {
     this.dim = 1; // global brightness multiplier (scroll dimming)
   }
 
+  get isLight() { return (THEMES[this.theme] || THEMES.dark).mode === 'light'; }
+
   setTheme(name) {
-    this.theme = name;
+    this.theme = THEMES[name] ? name : currentThemeName();
     this._atlas = null;
     this._gridCanvas = null;
   }
@@ -290,7 +297,7 @@ export class AsciiCanvas {
     const t = this.time;
     const owner = opts.owner ?? -1;
     const alphaMul = opts.alpha ?? 1;
-    const isLight = this.theme === 'light';
+    const isLight = this.isLight;
     const e = 0.32;
 
     for (let r = r0; r <= r1; r++) {
@@ -395,7 +402,7 @@ export class AsciiCanvas {
     const at = this.atlas();
     const th = THEMES[this.theme] || THEMES.dark;
     const dot = gi('·'), plus = gi('+');
-    const gc = grey(this.theme === 'light' ? 0.5 : 0.55);
+    const gc = grey(this.isLight ? 0.5 : 0.55);
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const cross = c % 12 === 6 && r % 8 === 4;
@@ -414,7 +421,7 @@ export class AsciiCanvas {
     const th = THEMES[this.theme] || THEMES.dark;
     if (this.glb && !this.glb.lost) {
       this.glb.setAtlas(at, cw, ch, this.theme);
-      this.glb.render(this, this.theme, th, { dot: gi('·'), plus: gi('+'), gridCol: grey(this.theme === 'light' ? 0.5 : 0.55) });
+      this.glb.render(this, this.theme, th, { dot: gi('·'), plus: gi('+'), gridCol: grey(this.isLight ? 0.5 : 0.55) });
       return;
     }
     if (!ctx) return;
@@ -483,7 +490,7 @@ export class AsciiCanvas {
   ambient(t) {
     const { cols, rows, aspect, n } = this;
     const L = this.light;
-    const isLight = this.theme === 'light';
+    const isLight = this.isLight;
     if (L.on && L.k > 0.01) {
       const rad = L.r;
       const c0 = Math.max(0, Math.floor(L.x - rad)), c1 = Math.min(cols - 1, Math.ceil(L.x + rad));

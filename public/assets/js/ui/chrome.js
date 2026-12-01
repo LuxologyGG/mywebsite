@@ -1,194 +1,133 @@
 /*
- * chrome.js: everything around the content. Theme, header, the dock's sliding
- * thumb, the section rail, smooth scroll, reveals, the cursor reticle, the
- * command palette and the copy-email button.
+ * chrome.js: everything around the rooms. The room index (numerals on
+ * desktop, a dock and a picker on phones), the live "here" count with
+ * everyone's local time, a cursor that changes shape per room, the command
+ * palette (Cmd/Ctrl+K or /), number keys and swipes between rooms.
  */
 
-import { $, $$, h, store, fine, reduced, copy, scramble, toast } from '../core/util.js';
+import { $, $$, h, fine, reduced, clock, tzAbbr, toast } from '../core/util.js';
+import { live } from '../data/live.js';
 
-/* ── theme ── */
-export function initTheme(onChange) {
-  const btn = $('[data-theme-toggle]');
-  const set = (t) => {
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem('theme', t); } catch { /* private mode */ }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#ecebe5' : '#060606');
-    onChange?.(t);
-    // minis, the morph stage and the maps re-ink themselves from this
-    window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+/* ── the room index ── */
+export function initRoomsNav(rooms, router) {
+  const nav = $('[data-rooms]');
+  nav.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'rm', dataset: { room: r.id }, 'aria-label': r.label },
+    h('span', { class: 'rm-n', 'aria-hidden': 'true', text: r.numeral }), h('span', { class: 'rm-l', 'aria-hidden': 'true', text: r.label }))));
+  const dockN = $('[data-dock-n]'), dockL = $('[data-dock-l]');
+  const picker = $('[data-picker]');
+  picker.replaceChildren(
+    h('p', { class: 'kicker pk-k', text: 'rooms' }),
+    h('ol', { class: 'pk-list' }, ...rooms.map((r) => h('li', {}, h('a', { href: r.path, dataset: { room: r.id } }, h('span', { class: 'pk-n', text: r.numeral }), h('span', { class: 'pk-l', text: r.label }))))),
+    h('button', { class: 'icon-btn pk-x', type: 'button', 'aria-label': 'Close', 'data-picker-close': '', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
+  let pickerFrom = null;
+  const openPicker = () => { pickerFrom = document.activeElement; picker.hidden = false; picker.querySelector('[aria-current="page"]')?.focus() || picker.querySelector('a')?.focus(); };
+  const closePicker = () => { if (picker.hidden) return; picker.hidden = true; pickerFrom?.focus?.({ preventScroll: true }); };
+  $('[data-dock-open]').addEventListener('click', openPicker);
+  $('[data-dock-prev]').addEventListener('click', () => router.step(-1));
+  $('[data-dock-next]').addEventListener('click', () => router.step(1));
+  picker.addEventListener('click', (e) => { if (e.target.closest('a,[data-picker-close]') || e.target === picker) closePicker(); });
+  picker.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } });
+
+  return (room) => {
+    for (const a of $$('a[data-room]')) a.removeAttribute('aria-current');
+    for (const a of $$(`a[data-room="${room.id}"]`)) a.setAttribute('aria-current', 'page');
+    dockN.textContent = room.numeral; dockL.textContent = room.label;
+    closePicker();
   };
-  btn?.addEventListener('click', (e) => {
-    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-    if (!document.startViewTransition || reduced()) return set(next);
-    const r = btn.getBoundingClientRect();
-    document.documentElement.style.setProperty('--vx', `${r.left + r.width / 2}px`);
-    document.documentElement.style.setProperty('--vy', `${r.top + r.height / 2}px`);
-    document.startViewTransition(() => set(next));
-  });
-  return set;
 }
 
-/* ── header, dock thumb, section tracking ── */
-export function initNav() {
-  const top = $('.top');
-  const dock = $('.dock');
-  const thumb = dock?.querySelector('.thumb');
-  const where = $('[data-where]');
-  const links = dock ? $$('a', dock) : [];
-  const rail = $$('.rail-index a');
-  const moveThumb = (a) => {
-    if (!thumb || !a) { if (thumb) thumb.style.opacity = '0'; return; }
-    const r = a.getBoundingClientRect(), p = dock.getBoundingClientRect();
-    thumb.style.width = `${r.width}px`;
-    thumb.style.transform = `translateX(${r.left - p.left}px)`;
-    thumb.style.opacity = '1';
-  };
-  let current = null;
-  const setActive = (id) => {
-    if (id === current) return;
-    current = id;
-    links.forEach((a) => a.setAttribute('aria-current', a.getAttribute('href') === `#${id}` ? 'true' : 'false'));
-    moveThumb(links.find((a) => a.getAttribute('href') === `#${id}`));
-    rail.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `#${id}`));
-    if (where) scramble(where, id === 'top' || !id ? 'index' : id, { duration: 500 });
-  };
-  const ids = ['index', 'work', 'research', 'writing', 'resume', 'guestbook', 'contact'];
-  const sections = ids.map((id) => document.getElementById(id)).filter(Boolean);
-  const onScroll = () => {
-    top?.classList.toggle('scrolled', window.scrollY > 40);
-    const mid = window.innerHeight * 0.4;
-    let found = window.scrollY < window.innerHeight * 0.6 ? 'top' : null;
-    if (!found) for (const s of sections) { const r = s.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) found = s.id; }
-    setActive(found || current);
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', () => moveThumb(links.find((a) => a.getAttribute('aria-current') === 'true')));
-  onScroll();
-
-  // mobile sheet
-  const menu = $('[data-menu]'), sheet = $('#sheet');
-  if (menu && sheet) {
-    const close = () => { sheet.hidden = true; menu.setAttribute('aria-expanded', 'false'); };
-    menu.addEventListener('click', () => {
-      const open = sheet.hidden;
-      sheet.hidden = !open;
-      menu.setAttribute('aria-expanded', String(open));
-      if (open && window.gsap && !reduced()) window.gsap.from(sheet.children, { y: 14, opacity: 0, stagger: 0.04, duration: 0.5, ease: 'expo.out' });
-    });
-    sheet.addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  }
-}
-
-/* ── smooth scroll + reveals ── */
-export function initScroll() {
-  const g = window.gsap, ST = window.ScrollTrigger;
-  let lenis = null;
-  if (window.Lenis && !reduced()) {
-    lenis = new window.Lenis({ lerp: 0.11, wheelMultiplier: 0.95, smoothWheel: true });
-    if (g && ST) {
-      g.registerPlugin(ST);
-      lenis.on('scroll', ST.update);
-      g.ticker.add((t) => lenis.raf(t * 1000));
-      g.ticker.lagSmoothing(0);
-    } else {
-      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
-      requestAnimationFrame(raf);
+/* ── the "here" count, and who those people are ── */
+export function initHere() {
+  const btn = $('[data-here-btn]'), num = $('[data-here]'), pop = $('[data-here-pop]');
+  let last = 0;
+  const render = () => {
+    const n = live.count();
+    if (n !== last) {
+      num.textContent = n;
+      if (last && n > last) { btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump'); }
+      last = n;
     }
-    // in-page anchors go through Lenis
-    document.addEventListener('click', (e) => {
-      const a = e.target.closest('a[href^="#"]');
-      if (!a) return;
-      const id = a.getAttribute('href');
-      let target = null;
-      try { target = id === '#top' ? 0 : document.querySelector(id); } catch { return; }
-      if (target == null) return;
-      e.preventDefault();
-      lenis.scrollTo(target, { offset: id === '#top' ? 0 : -76, duration: 1.4 });
-      history.replaceState(null, '', id === '#top' ? location.pathname : id);
-      // preventDefault also stops the browser moving focus to the target (the
-      // skip link relies on that), so move it here
-      if (target) {
-        if (!target.matches('a[href], button, input, textarea, select, [tabindex]')) target.setAttribute('tabindex', '-1');
-        target.focus({ preventScroll: true });
-      }
-    });
-  }
-  window.__lenis = lenis;
-
-  // reveals
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }, { rootMargin: '0px 0px -10% 0px' });
-  $$('.rv').forEach((el) => io.observe(el));
-
-  // section headings rise line by line
-  if (g && window.SplitText && !reduced()) {
-    g.registerPlugin(window.SplitText);
-    $$('.section .h2').forEach((el) => {
-      const split = new window.SplitText(el, { type: 'lines', mask: 'lines', linesClass: 'ln' });
-      g.from(split.lines, { yPercent: 105, duration: 1.15, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 86%' } });
-    });
-    $$('.section .eyebrow').forEach((el) => {
-      g.from(el, { opacity: 0, y: 8, duration: 0.9, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 90%' } });
-    });
-  }
-  return lenis;
+    btn.classList.toggle('many', n > 1);
+    if (!pop.hidden) fill();
+  };
+  const fill = () => {
+    const people = live.people();
+    pop.replaceChildren(
+      h('p', { class: 'kicker', text: people.length === 1 ? 'just you, right now' : `${people.length} here right now` }),
+      h('ul', {}, ...people.slice(0, 10).map((p) => h('li', { class: p.self ? 'you' : '' },
+        h('span', { class: 'hp-t', text: clock(p.tz || live.tz) }),
+        h('span', { class: 'hp-w', text: p.self ? 'you' : p.region || tzAbbr(p.tz) || 'somewhere' }),
+        h('span', { class: 'hp-r', text: (p.page || '/').replace(/^\//, '') || 'index' })))));
+  };
+  btn.addEventListener('click', () => {
+    const open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) fill();
+  });
+  document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('[data-here-pop],[data-here-btn]')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  live.on((type) => { if (type === 'presence' || type === 'stats' || type === 'tick') render(); });
+  window.addEventListener('offline', () => btn.classList.add('lost'));
+  window.addEventListener('online', () => btn.classList.remove('lost'));
+  render();
 }
 
-/* ── pointer-driven spotlight on cards ── */
-export function initSpotlights(root = document) {
-  if (!fine()) return;
-  root.addEventListener('pointermove', (e) => {
-    const card = e.target.closest?.('.spot');
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    card.style.setProperty('--my', `${e.clientY - r.top}px`);
-  }, { passive: true });
-}
-
-/* ── cursor reticle: crosshair that locks onto interactive things ── */
-export function initCursor(fieldReadout) {
+/* ── the cursor: its shape belongs to the room ── */
+export function initCursor(stage) {
   const el = $('[data-cursor]');
   if (!el || !fine() || reduced()) return;
   document.documentElement.classList.add('has-cursor');
-  const box = el.querySelector('.box'), read = el.querySelector('[data-cursor-read]');
-  let x = -100, y = -100, locked = null;
-  const sel = 'a, button, .story-link, [role="button"], input, textarea, .react, .ev';
-  const move = (e) => {
+  const pt = el.querySelector('.pt'), read = el.querySelector('.read');
+  let x = -100, y = -100;
+  const sel = 'a, button, [role="button"], summary, input, textarea, label, .slide, .essay, .b-row';
+  window.addEventListener('pointermove', (e) => {
     x = e.clientX; y = e.clientY;
     el.classList.add('on');
+    pt.style.transform = `translate(${x}px, ${y}px)`;
+    read.style.transform = `translate(${x + 16}px, ${y + 14}px)`;
     const t = e.target.closest?.(sel);
-    if (t && !t.matches('input, textarea')) {
-      locked = t;
-      const r = t.getBoundingClientRect();
-      el.classList.add('locked');
-      box.style.transform = `translate(${r.left - 3}px, ${r.top - 3}px)`;
-      box.style.width = `${r.width + 6}px`; box.style.height = `${r.height + 6}px`;
-      el.querySelector('.cross').style.transform = `translate(${x}px, ${y}px)`;
-      read.style.transform = `translate(${x}px, ${y}px)`;
-      read.textContent = '';
-    } else {
-      locked = null;
-      el.classList.remove('locked');
-      el.querySelector('.cross').style.transform = `translate(${x}px, ${y}px)`;
-      read.style.transform = `translate(${x}px, ${y}px)`;
-      read.textContent = fieldReadout ? fieldReadout(x, y) : '';
-    }
-  };
-  window.addEventListener('pointermove', move, { passive: true });
+    el.classList.toggle('over', !!t && !t.matches('input, textarea'));
+    el.classList.toggle('text', !!t && t.matches('input, textarea'));
+    // a readout of where you are on the plate, in cells
+    const room = document.documentElement.dataset.room;
+    if (!t && (room === 'home' || room === 'research')) read.textContent = `${String(Math.floor(x / stage.e.cellW)).padStart(3, '0')}·${String(Math.floor(y / stage.e.cellH)).padStart(3, '0')}`;
+    else read.textContent = '';
+  }, { passive: true });
   document.addEventListener('pointerleave', () => el.classList.remove('on'));
-  window.addEventListener('scroll', () => {
-    if (locked) { const r = locked.getBoundingClientRect(); box.style.transform = `translate(${r.left - 3}px, ${r.top - 3}px)`; }
+  window.addEventListener('pointerdown', () => el.classList.add('down'));
+  window.addEventListener('pointerup', () => el.classList.remove('down'));
+}
+
+/* ── keys and swipes between rooms ── */
+export function initRoomKeys(rooms, router) {
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (!document.querySelector('[data-cmdk]').hidden) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= rooms.length) { e.preventDefault(); router.go(rooms[n - 1].path); }
+  });
+  // phones: swipe sideways between rooms (not on things that scroll or drag sideways)
+  let sx = 0, sy = 0, st = 0, ok = false;
+  window.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    ok = e.touches.length === 1 && !e.target.closest?.('[data-noswipe], input, textarea, .picker:not([hidden])');
+    sx = t.clientX; sy = t.clientY; st = performance.now();
+  }, { passive: true });
+  window.addEventListener('touchend', (e) => {
+    if (!ok) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy, dt = performance.now() - st;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5 && dt < 700) {
+      navigator.vibrate?.(6);
+      router.step(dx < 0 ? 1 : -1);
+    }
   }, { passive: true });
 }
 
 /* ── command palette ── */
 export function initPalette(getItems) {
-  const root = $('[data-palette]');
-  if (!root) return { open() {} };
-  const input = $('[data-palette-input]', root), list = $('[data-palette-list]', root);
+  const root = $('[data-cmdk]');
+  const input = $('[data-cmdk-input]', root), list = $('[data-cmdk-list]', root);
   let items = [], view = [], sel = 0, lastFocus = null;
   const score = (q, s) => {
     if (!q) return 1;
@@ -216,7 +155,6 @@ export function initPalette(getItems) {
     if (!view.length) list.append(h('div', { class: 'grp', text: 'nothing matches. try "myeloma", "homa" or "ski"' }));
     active();
   };
-  // focus stays in the input; the highlighted row is announced through it
   const active = () => { if (view.length) input.setAttribute('aria-activedescendant', `pi-${sel}`); else input.removeAttribute('aria-activedescendant'); };
   const mark = () => { $$('.item', list).forEach((r, i) => r.setAttribute('aria-selected', String(i === sel))); $(`#pi-${sel}`, list)?.scrollIntoView({ block: 'nearest' }); active(); };
   const run = (i) => { const it = view[i]; if (!it) return; close(); setTimeout(() => it.run(), 30); };
@@ -225,15 +163,13 @@ export function initPalette(getItems) {
     items = getItems();
     lastFocus = document.activeElement;
     root.hidden = false; input.value = ''; sel = 0; render();
-    window.__lenis?.stop();
     requestAnimationFrame(() => input.focus());
-    if (window.gsap && !reduced()) window.gsap.from($('.box', root), { y: -12, opacity: 0, scale: 0.98, duration: 0.45, ease: 'expo.out' });
+    $('.box', root).animate?.([{ transform: 'translateY(-12px) scale(.98)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
   };
   const close = () => {
     if (root.hidden) return;
     root.hidden = true;
     input.removeAttribute('aria-activedescendant');
-    window.__lenis?.start();
     if (lastFocus?.isConnected) lastFocus.focus?.({ preventScroll: true });
   };
   input.addEventListener('input', () => { sel = 0; render(); });
@@ -242,7 +178,6 @@ export function initPalette(getItems) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
     else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
   });
-  // a modal: Esc closes it (and only it, not a story open underneath), Tab stays inside
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     else if (e.key === 'Tab') { e.preventDefault(); input.focus(); }
@@ -252,21 +187,7 @@ export function initPalette(getItems) {
     const typing = e.target.closest?.('input, textarea, [contenteditable]');
     if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); root.hidden ? open() : close(); }
   });
-  $$('[data-palette-open]').forEach((b) => b.addEventListener('click', open));
   return { open, close };
-}
-
-/* ── copy email ── */
-export function initEmail(email) {
-  $$('[data-copy-email]').forEach((b) => b.addEventListener('click', () => copy(email, `${email} copied`)));
-}
-
-/* ── live clocks for places ── */
-export function tickClocks(map) {
-  const fmt = (tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-  const run = () => { for (const [sel, tz] of map) $$(sel).forEach((el) => { el.textContent = fmt(tz); }); };
-  run();
-  setInterval(run, 15000);
 }
 
 export { toast };

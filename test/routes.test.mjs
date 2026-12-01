@@ -8,23 +8,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---------- routeFor: pure decisions ----------
 const redirects = {
-  '/projects': '/#work', '/contact': '/#contact', '/overview': '/resume', '/blog': '/#writing',
-  '/blog/': '/#writing', '/writing': '/#writing', '/research': '/#research', '/guestbook': '/#guestbook',
-  '/mobile': '/', '/mobile/': '/', '/projects/': '/#work',
+  '/projects': '/work', '/contact': '/now', '/overview': '/resume', '/blog': '/writing',
+  '/blog/': '/writing', '/mobile': '/', '/mobile/': '/', '/projects/': '/work',
 };
 for (const [path, location] of Object.entries(redirects)) {
   check(`301 ${path} -> ${location}`, same(routeFor(path), { kind: 'redirect', location, status: 301 }));
 }
-check('redirect table has exactly the eight old routes', Object.keys(REDIRECTS).length === 8);
-for (const path of ['/resume', '/resume/']) {
-  check(`${path} serves /resume/index.html`, same(routeFor(path), { kind: 'page', asset: '/resume/index.html' }));
+check('redirect table has exactly the five old routes', Object.keys(REDIRECTS).length === 5);
+for (const path of ['/work', '/work/', '/research', '/writing', '/resume', '/resume/', '/now', '/guestbook']) {
+  check(`room ${path} serves the shell`, same(routeFor(path), { kind: 'page', asset: '/index.html' }));
 }
+check('/ is a plain asset (the shell itself)', same(routeFor('/'), { kind: 'asset', pageLike: true }));
 for (const path of ['/tools', '/tools/', '/upload', '/paste', '/paste/']) {
   check(`${path} serves the tools page`, same(routeFor(path), { kind: 'tools', asset: '/tools/index.html', pasteId: null }));
 }
 check('/paste/<hex> serves tools with the paste id', routeFor('/paste/64f0c2a1b2c3d4e5f6a7b8c9').pasteId === '64f0c2a1b2c3d4e5f6a7b8c9');
 check('/paste/<not hex> is an ordinary page-like path', same(routeFor('/paste/zzz'), { kind: 'asset', pageLike: true }));
-check('old /blog/<slug> links fall back to /#writing (302)', routeFor('/blog/algae').fallback?.location === '/#writing' && routeFor('/blog/algae').fallback?.status === 302);
+check('old /blog/<slug> links fall back to /writing (302)', routeFor('/blog/algae').fallback?.location === '/writing' && routeFor('/blog/algae').fallback?.status === 302);
 check('/Blog/algae/ (real asset) passes through', same(routeFor('/Blog/algae/'), { kind: 'asset', pageLike: true }));
 check('/dadtest/ passes through', same(routeFor('/dadtest/'), { kind: 'asset', pageLike: true }));
 check('/photos/x.jpg is an asset, not page-like', same(routeFor('/photos/x.jpg'), { kind: 'asset', pageLike: false }));
@@ -73,13 +73,13 @@ const ctx = { waitUntil() {} };
 const get = (path, init) => worker.fetch(new Request(`https://camr.one${path}`, init), env, ctx);
 
 let res = await get('/projects');
-check('redirect is absolute, 301, keeps the fragment', res.status === 301 && res.headers.get('location') === 'https://camr.one/#work');
+check('redirect is absolute and 301', res.status === 301 && res.headers.get('location') === 'https://camr.one/work');
 res = await get('/overview/');
 check('/overview/ -> /resume', res.status === 301 && res.headers.get('location') === 'https://camr.one/resume');
 
-for (const path of ['/resume', '/resume/']) {
+for (const path of ['/resume', '/resume/', '/work', '/research', '/writing', '/now', '/guestbook']) {
   res = await get(path);
-  check(`${path} -> 200 resume page`, res.status === 200 && (await res.text()).includes('resume'));
+  check(`${path} -> 200 with the shell`, res.status === 200 && (await res.text()).includes('home'));
 }
 for (const path of ['/tools', '/upload', '/paste']) {
   res = await get(path);
@@ -115,7 +115,7 @@ check('real asset (/Blog/algae/) still served', res.status === 200 && (await res
 res = await get('/css/site.css');
 check('real static file still served', res.status === 200);
 res = await get('/blog/old-post');
-check('old /blog/<slug> link -> 302 /#writing', res.status === 302 && res.headers.get('location') === 'https://camr.one/#writing');
+check('old /blog/<slug> link -> 302 /writing', res.status === 302 && res.headers.get('location') === 'https://camr.one/writing');
 res = await get('/blog/kept/');
 check('/blog/<slug> with a real file is served', res.status === 200 && (await res.text()).includes('kept'));
 res = await get('/resume', { method: 'HEAD' });
@@ -125,8 +125,8 @@ const bare = { ASSETS: makeAssets({ '/index.html': html('home') }) };
 res = await worker.fetch(new Request('https://camr.one/nothing-here'), bare, ctx);
 body = await res.text();
 check('no /404.html -> inline 404 page', res.status === 404 && body.includes('404') && res.headers.get('content-type').includes('text/html'));
-res = await worker.fetch(new Request('https://camr.one/resume'), bare, ctx);
-check('alias whose file is missing -> 404, not a broken 200', res.status === 404);
+res = await worker.fetch(new Request('https://camr.one/resume'), { ASSETS: makeAssets({}) }, ctx);
+check('room whose shell is missing -> 404, not a broken 200', res.status === 404);
 
 res = await get('/api/nope');
 check('unknown API path -> JSON 404', res.status === 404 && (await res.json()).error === 'not found');

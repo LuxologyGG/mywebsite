@@ -7,7 +7,7 @@
 import { $, $$, h, copy, toast } from '../core/util.js';
 import { getJSON, isLocalStatic } from '../core/api.js';
 import { asciiCity } from '../field/map.js';
-import { initTheme, initCursor } from '../ui/chrome.js';
+import { initThemeToggle, syncEngineTheme, setFavicon } from '../theme/palettes.js';
 
 const AA = [42.2808, -83.743];
 
@@ -73,8 +73,9 @@ async function lookup(ip) {
 }
 
 function boot() {
-  initTheme();
-  initCursor();
+  syncEngineTheme();
+  initThemeToggle($('[data-theme-toggle]'));
+  setFavicon({});
   window.showToast = (m) => toast(m);
   const select = tabs();
   window.PasteApp?.init($('[data-panel="paste"]'));
