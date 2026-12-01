@@ -63,6 +63,76 @@ export function containsProfanity(text) {
   return STRIPPED_REGEX.test(stripSeparators(raw));
 }
 
+// Extra whole-word terms screened only in free text that visitors type into
+// the site (guestbook names and comments). Song titles and Discord activity keep
+// the narrower lists above, so nothing those filters allow today changes.
+// Words that collide with names, idioms or medical vocabulary ("Van Dyke",
+// "chink in the armour", "horny goat weed", "finger prick") are deliberately
+// left out; the admin hide endpoint is the backstop for anything that slips by.
+const USER_TEXT_WORDS = [
+  "porn", "porno", "pornhub", "dildo", "jizz", "blowjob", "handjob", "rimjob", "boner",
+  "milf", "hentai", "onlyfans", "nudes", "tits", "titties", "boob", "boobs", "boobies",
+  "bollocks", "arse", "arsehole", "ass", "asshat", "asswipe", "jackass", "dumbass",
+  "fatass", "smartass", "douche", "douchebag", "skank", "thot", "cumshot", "orgasm", "orgy",
+  "deepthroat", "gangbang", "bukkake", "fap", "fapping", "nsfw", "cocksucker", "dickhead",
+  "dipshit", "bullshit", "horseshit", "batshit", "apeshit", "chickenshit", "piss",
+  "tosser", "bellend", "knobhead",
+  "kike", "gook", "wetback", "beaner", "raghead", "towelhead", "paki", "tranny",
+  "shemale", "fag", "spaz", "nazi", "hitler", "heil", "kkk",
+  "kys", "rape", "raped", "rapist",
+];
+const USER_TEXT_REGEX = new RegExp(`\\b(?:${USER_TEXT_WORDS.join("|")})(?:s|es|ed|ing)?\\b`, "i");
+
+function flagged(text) {
+  return WORD_REGEX.test(text) || USER_TEXT_REGEX.test(text) || STRIPPED_REGEX.test(text);
+}
+
+// Stretched spellings: runs of three or more letters are squeezed everywhere
+// ("fuuuck", "shiiit"); doubled letters only for stems where squeezing cannot
+// create a false match (collapsing "ii" in Shiitake or "gg" in Niger could).
+const ELONGATED = /([a-z])\1{2,}/g;
+const DOUBLED = /([a-z])\1+/g;
+const DOUBLED_STEMS = /\b(?:fuck|bitch|cunt)/;
+
+function matchesAnySpelling(text, test) {
+  if (test(text)) return true;
+  const squeezed = text.replace(ELONGATED, "$1");
+  if (squeezed !== text && test(squeezed)) return true;
+  return DOUBLED_STEMS.test(text.replace(DOUBLED, "$1"));
+}
+
+const crudeWord = (text) => WORD_REGEX.test(text) || USER_TEXT_REGEX.test(text);
+
+/**
+ * True when free text typed by a visitor is clean enough to publish.
+ *
+ * Stricter than containsProfanity in vocabulary, but more careful about word
+ * boundaries: the separator-stripping pass runs per word (catching "f.u.c.k",
+ * "f*ck", "sh!t") and across words only for runs of single characters
+ * ("f u c k"), so ordinary phrases such as "a bit chilly" never fuse into a
+ * false match the way they would if the whole comment were collapsed.
+ */
+export function isCleanText(text) {
+  if (text == null || text === "") return true;
+  const raw = String(text).normalize("NFKC");
+  const lowered = deLeet(raw.toLowerCase());
+  if (crudeWord(raw) || matchesAnySpelling(lowered, crudeWord)) return false;
+
+  let run = "";
+  for (const token of raw.split(/\s+/)) {
+    const letters = stripSeparators(token);
+    if (letters.length === 0) continue; // punctuation/emoji between letters: "f . u . c . k"
+    if (letters.length > 1 && matchesAnySpelling(letters, flagged)) return false;
+    if (letters.length === 1) {
+      run += letters;
+      continue;
+    }
+    if (run.length > 2 && flagged(run)) return false;
+    run = "";
+  }
+  return !(run.length > 2 && flagged(run));
+}
+
 /** True when a Last.fm track's title and artist are both clean. */
 export function isCleanTrack(track) {
   if (!track?.name) return false;

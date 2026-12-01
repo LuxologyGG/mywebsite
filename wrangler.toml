@@ -9,9 +9,40 @@ kv_namespaces = [
 [assets]
 directory = "./public"
 binding = "ASSETS"
-# not_found_handling is left at its default ("none") so unmatched paths reach the
-# Worker; SPA fallback lives in src/routes/spa.js, which serves the shell for
-# client-routed pages and keeps a 404 status for genuinely unknown ones.
+# not_found_handling stays at its default ("none") so unmatched paths reach the
+# Worker; src/routes/pages.js owns redirects, page aliases and the 404 page.
+# Static files are normally served before the Worker runs, so the paths below
+# (redirects and aliases that a leftover file from the old site, such as
+# public/paste/index.html, could shadow) are sent to the Worker first.
+# Everything else stays asset-first, which keeps ordinary page and asset hits
+# off the Worker request quota.
+run_worker_first = [
+  "/api/*",
+  "/projects", "/projects/",
+  "/contact", "/contact/",
+  "/overview", "/overview/",
+  "/blog", "/blog/",
+  "/writing", "/writing/",
+  "/research", "/research/",
+  "/guestbook", "/guestbook/",
+  "/mobile", "/mobile/",
+  "/upload", "/upload/",
+  "/paste", "/paste/*",
+  # Served directly at the slash-less URL the pages link to (no 307 hop);
+  # "/resume/" and "/tools/" stay asset-first.
+  "/resume", "/tools",
+]
+
+# One global SiteRoom (idFromName("site")) holds views, visitors, the
+# guestbook, reactions and the live presence sockets. SQLite-backed Durable
+# Objects are available on the Workers Free plan.
+[[durable_objects.bindings]]
+name = "SITE"
+class_name = "SiteRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SiteRoom"]
 
 [vars]
 DISCORD_USER_ID = "1042651808557977600"

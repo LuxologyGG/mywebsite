@@ -1,0 +1,25 @@
+/* tools.css: the workbench (paste, upload, IP lookup) over an ASCII city map. */
+.tools { padding: calc(var(--header-h) + clamp(40px, 8vh, 90px)) 0 80px; position: relative; z-index: 2; }
+.map-bg { opacity: .55; }
+.tabs { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; position: relative; margin-bottom: 14px; }
+.tabs button { position: relative; z-index: 1; padding: 9px 16px; border-radius: 999px; font: 500 13px var(--sans); color: var(--ink-3); transition: color .25s; }
+.tabs button[aria-selected='true'] { color: var(--ink); }
+.tabs .thumb { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: rgba(255, 255, 255, .085); border: 1px solid var(--line); transition: transform .45s var(--spring), width .45s var(--spring); }
+.panel { padding: clamp(18px, 3vw, 30px); border-radius: var(--r-l); max-width: 920px; }
+.panel[hidden] { display: none; }
+.paste-textarea.inp { min-height: 320px; font: 400 14px/1.65 var(--mono); background: rgba(0, 0, 0, .35); border: 1px solid var(--line-2); }
+.paste-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.paste-expiry.inp { width: auto; padding: 0 14px; height: 44px; border-radius: 999px; }
+.paste-actions .btn[disabled], .upload-actions .btn[disabled] { opacity: .4; pointer-events: none; }
+.upload-dropzone { border: 1px dashed var(--line-3); border-radius: var(--r); padding: 42px 20px; text-align: center; cursor: pointer; transition: border-color .25s, background .25s; background: rgba(0, 0, 0, .2); }
+.upload-dropzone:hover, .upload-dropzone.drag-over { border-color: var(--ink-2); background: rgba(255, 255, 255, .03); }
+.upload-dropzone-icon { width: 30px; height: 30px; margin: 0 auto 12px; color: var(--ink-3); }
+.upload-dropzone-text { color: var(--ink-2); }
+.upload-dropzone-sub { font: 500 11px var(--mono); color: var(--ink-4); margin-top: 6px; }
+.upload-actions { display: flex; gap: 10px; margin-top: 12px; }
+.ip-form { display: flex; gap: 10px; }
+.ip-form .inp { flex: 1; font-family: var(--mono); }
+.ip-out { margin: 22px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ip-out div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.ip-out dt { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4); }
+.ip-out dd { margin: 6px 0 0; font: 400 16px var(--sans); color: var(--ink); overflow-wrap: anywhere; }

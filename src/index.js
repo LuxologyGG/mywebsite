@@ -1,49 +1,67 @@
 /**
  * camr.one Cloudflare Worker.
  *
- * Dispatches the handful of JSON APIs the site calls, serves the SPA shell for
- * client-routed pages, and falls through to static assets for everything else.
+ * Dispatches the JSON APIs, forwards the live/stateful ones (views, guestbook,
+ * reactions, presence socket) to the SiteRoom Durable Object, and handles page
+ * routing for the multi-page site: redirects from old routes, a few page
+ * aliases, and a real 404 page. Everything else falls through to static assets.
  */
 
-import { corsHeaders } from "./lib/http.js";
+import { corsHeaders, json, preflight, liveJsonHeaders } from "./lib/http.js";
 import { handlePresence } from "./routes/presence.js";
 import { handleLastFm } from "./routes/lastfm.js";
 import { handleUnique } from "./routes/unique.js";
 import { handleIp } from "./routes/ip.js";
 import { handleUpload } from "./routes/upload.js";
 import { handleGithubContributions } from "./routes/github.js";
-import { isSpaRoute, isClientRenderable, handleSpa } from "./routes/spa.js";
+import { handleFeed } from "./routes/feed.js";
+import { handleWeather } from "./routes/weather.js";
+import { handleRepo } from "./routes/repo.js";
+import { handleRoom } from "./routes/room.js";
+import { routeFor, handlePage } from "./routes/pages.js";
+
+export { SiteRoom } from "./room.js";
+
+function handleApi(api, request, env, ctx, url, cors) {
+  switch (api) {
+    case "presence":
+      return handlePresence(request, env, ctx, cors);
+    case "lastfm":
+      return handleLastFm(request, env, cors);
+    case "unique":
+      return handleUnique(request, env, url, cors);
+    case "ip":
+      return handleIp(request, env, url, cors);
+    case "upload":
+      return handleUpload(request, env, cors);
+    case "github":
+      return handleGithubContributions(request, cors, ctx);
+    case "feed":
+      return handleFeed(request, env, ctx, cors);
+    case "weather":
+      return handleWeather(request, ctx, cors);
+    case "repo":
+      return handleRepo(request, env, ctx, cors);
+    case "room":
+      return handleRoom(request, env, cors);
+    default:
+      if (request.method === "OPTIONS") return preflight(cors);
+      return json({ error: "not found" }, 404, liveJsonHeaders(cors));
+  }
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const route = routeFor(url.pathname);
+    if (route.kind !== "api") return handlePage(request, env, url, route);
+
     const cors = corsHeaders(request.headers.get("Origin"));
-    const path = url.pathname;
-
-    if (path.startsWith("/api/presence")) return handlePresence(request, env, ctx, cors);
-    if (path.startsWith("/api/lastfm")) return handleLastFm(request, env, cors);
-    if (path.startsWith("/api/unique")) return handleUnique(request, env, url, cors);
-    if (path.startsWith("/api/ip")) return handleIp(request, env, url, cors);
-    if (path === "/api/upload") return handleUpload(request, env, cors);
-    if (path === "/api/github-contributions") return handleGithubContributions(request, cors);
-
-    // Standalone mobile profile page. It is its own document rather than a view
-    // of the SPA, so it is matched before the shell fallback; without this,
-    // /mobile has no extension and would be served index.html with a 404.
-    if (path === "/mobile" || path === "/mobile/") {
-      return env.ASSETS.fetch(new Request(new URL("/mobile/index.html", request.url)));
+    try {
+      return await handleApi(route.api, request, env, ctx, url, cors);
+    } catch (err) {
+      console.error(`${url.pathname}:`, err?.message || err);
+      return json({ error: "internal error" }, 500, liveJsonHeaders(cors));
     }
-
-    if (isSpaRoute(path)) return handleSpa(request, env, url);
-
-    const asset = await env.ASSETS.fetch(request);
-
-    // An unknown page-like path gets the shell so the site's own 404 view
-    // renders, but keeps a 404 status so crawlers aren't told it exists.
-    if (asset.status === 404 && isClientRenderable(path)) {
-      return handleSpa(request, env, url, 404);
-    }
-
-    return asset;
   },
 };

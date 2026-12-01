@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Not found · camr.one</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#060606">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      var d = document.documentElement; d.classList.remove('no-js');
+      try { var t = localStorage.getItem('theme'); if (t && t.charAt(0) === '"') t = JSON.parse(t); d.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <style>
+    .nf { position: relative; z-index: 2; min-height: 100svh; display: grid; align-content: end; padding: 0 var(--gutter) 40px; pointer-events: none; }
+    .nf > * { pointer-events: auto; }
+    .nf .row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; }
+    .nf p { max-width: 46ch; font-size: 17px; color: var(--ink-2); margin: 14px 0 0; }
+    .nf code { font: 500 13px var(--mono); color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="field-wrap" aria-hidden="true"><canvas id="field"></canvas></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <main class="nf">
+    <h1 class="sr-only">404, page not found</h1>
+    <div class="row">
+      <div>
+        <div class="eyebrow"><b>error 404</b> · specimen not found</div>
+        <p>Nothing lives at <code data-path></code>. A few things wandered over to keep you company. Click one, or go back to the field.</p>
+      </div>
+      <div style="display:flex;gap:10px"><a class="btn solid" href="/">Return to the field <span class="arrow" aria-hidden="true">→</span></a><a class="btn" href="/resume">Resume</a></div>
+    </div>
+  </main>
+  <script type="module">
+    import { Field } from '/assets/js/field/field.js';
+    document.querySelector('[data-path]').textContent = location.pathname;
+    await Promise.race([document.fonts.load('italic 100px "Instrument Serif"'), document.fonts.load('12px "Geist Mono"'), new Promise((r) => setTimeout(r, 1200))]);
+    new Field(document.getElementById('field'), {
+      count: window.innerWidth < 720 ? 2 : 3, snow: true,
+      theme: document.documentElement.dataset.theme,
+      name: [[{ text: '4' }, { text: '0', italic: true }, { text: '4' }]],
+      nameArea: () => ({ left: 0.06, top: 0.12, width: window.innerWidth < 720 ? 0.8 : 0.5, maxHeight: 0.5 }),
+      onOpen: (t) => { location.href = `/?t=${t.id}#story`; },
+    });
+  </script>
+</body>
+</html>
