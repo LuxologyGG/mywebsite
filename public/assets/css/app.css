@@ -14,7 +14,8 @@
 /* the room you are leaving is pinned where it was and fades in 120 ms */
 .view.leaving { position: fixed; left: 0; right: 0; top: var(--leave-top, 0px); z-index: 1; opacity: 0; pointer-events: none; transition: opacity .12s cubic-bezier(.4, 0, 1, 1); }
 /* while the title is in flight on the carry canvas, the real plates stay hidden */
-html.carrying [data-plate] { visibility: hidden; }
+/* while a title flies, the plate it lands on is see-through, not hidden: hidden things lose focus */
+html.carrying [data-plate] { opacity: 0 !important; }
 
 /* the home field and the carry overlay */
 .stage-wrap { opacity: 0; transition: opacity .35s var(--ease); }

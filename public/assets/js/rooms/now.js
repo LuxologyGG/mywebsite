@@ -92,7 +92,10 @@ export default {
 
     const B = createBoard(list);
     let copied = false;
-    const mailSegs = () => (copied ? ['Copied. See you in your inbox'] : [EMAIL, '[copy]']);
+    // [COPY] sits three tiles after the address, so it needs EMAIL + 9 tiles; narrower boards keep just the link
+    const valueAt = () => (B.stacked ? 0 : 12);
+    const copyFits = () => B.cols - valueAt() >= EMAIL.length + 9;
+    const mailSegs = () => (copied ? ['Copied. See you in your inbox'] : copyFits() ? [EMAIL, '[copy]'] : [EMAIL]);
 
     B.row('town', { label: 'Ann Arbor', lines: 1, opts: { sep: '   ' } });
     B.row('me', { label: 'Camron', lines: 2, opts: { firstSep: '  ' } });
@@ -104,10 +107,12 @@ export default {
       // the address is a mailto link and [COPY] a button, both made of tiles
       decorate(row) {
         const line = row.lineEls[B.stacked ? 1 : 0], ts = row.tiles[B.stacked ? 1 : 0];
-        if (!line || !ts) return;
-        const at = B.stacked ? 0 : 12;
+        const at = valueAt();
+        if (!line || !ts || ts.length <= at) return;
         const wrap = (el, from, to) => { line.insertBefore(el, ts[from].el); for (let i = from; i < to; i++) el.append(ts[i].el); return el; };
-        wrap(h('a', { class: 'nb-mail', href: `mailto:${EMAIL}`, 'aria-label': `Email ${EMAIL}` }), at, at + EMAIL.length);
+        // the link covers the address, or as much of the line as there is; [COPY] only where mailSegs put it
+        wrap(h('a', { class: 'nb-mail', href: `mailto:${EMAIL}`, 'aria-label': `Email ${EMAIL}` }), at, Math.min(ts.length, at + EMAIL.length));
+        if (!copyFits()) return;
         const btn = wrap(h('button', { class: `nb-copy${copied ? ' done' : ''}`, type: 'button', 'aria-label': 'Copy the email address' }), at + EMAIL.length + 3, at + EMAIL.length + 9);
         btn.addEventListener('click', onCopy);
       },

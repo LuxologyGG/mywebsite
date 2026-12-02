@@ -90,6 +90,9 @@ export default {
     // ── state ──
     let notes = [], total = 0, counts = {}, youAt = null, youSigned = false;
     let selected = null, lighted = null, pending = null;
+    // while the book loads: notes the socket took down, and whether reaction counts moved
+    let booting = true, reactedLive = false;
+    const gone = new Set();
     const mineIds = new Set();
     const cards = new Map();
 
@@ -256,16 +259,20 @@ export default {
       btn.disabled = true; btn.textContent = 'signing';
       const who = name.value.trim();
       store.set('gb-name', who);
-      pending = { name: who || 'anonymous', body: text };
+      // notes that arrive while this POST is out wait for its answer: the one with its id is ours
+      // (the server normalises text, so the body we sent is no way to recognise it)
+      pending = { held: [] };
       const r = await sign(who, text, hp.value);
       if (dead) return;
       btn.disabled = false; btn.textContent = 'sign';
-      const got = pending?.got;
+      const held = pending?.held || [];
       pending = null;
+      const c = r.ok ? r.comment : null;
+      if (c?.id != null) mineIds.add(c.id);
+      for (const d of held) if (!mineIds.has(d.id)) addNote(d, { drop: true });
       if (!r.ok) { say(r.error || 'could not sign right now', true); return; }
       body.value = ''; onBody();
-      const c = got || r.comment;
-      if (c && c.id) { mineIds.add(c.id); addNote(c, { at: youAt, drop: false }); }
+      if (c?.id != null) addNote(c, { at: youAt, drop: false });
       youSigned = true;
       map?.setYou(undefined, { label: who || 'you', filled: true });
       map?.sign();
@@ -279,12 +286,13 @@ export default {
     const off = live.on((type, data) => {
       if (type === 'comment' && data) {
         // our own note can come back over the socket before the POST answers
-        if (pending && !pending.got && data.body === pending.body && data.name === pending.name) { pending.got = data; return; }
+        if (pending) { pending.held.push(data); return; }
         if (mineIds.has(data.id)) return;
         addNote(data, { drop: true });
-      } else if (type === 'react' && data) { counts = data; paintReacts(); }
+      } else if (type === 'react' && data) { counts = data; reactedLive = true; paintReacts(); }
       else if (type === 'hide') {
         const id = data;
+        if (booting) gone.add(String(id));
         const el = cards.get(id) || cards.get(Number(id));
         notes = notes.filter((n) => String(n.id) !== String(id));
         total = Math.max(0, total - 1);
@@ -301,15 +309,23 @@ export default {
     };
     load().then((d) => {
       if (dead) return;
-      notes = (d.comments || []).slice();
-      counts = d.reactions || {};
-      total = d.total ?? notes.length;
+      booting = false;
+      // the snapshot can predate what the socket delivered while it loaded: notes that dropped in
+      // stay on top, notes taken down stay gone, and newer reaction counts stand
+      const all = d.comments || [];
+      const got = all.filter((c) => !gone.has(String(c.id)));
+      const ids = new Set(got.map((c) => String(c.id)));
+      const fresh = notes.filter((n) => !ids.has(String(n.id)));
+      notes = [...fresh, ...got];
+      if (!reactedLive) counts = d.reactions || {};
+      total = Math.max((d.total ?? all.length) + fresh.length - (all.length - got.length), notes.length);
       render(); paintReacts();
       map?.setNotes(notes);
       if (phone.matches && !youAt && notes.length) pickContinent();
       if (d.offline) { quiet.hidden = false; quiet.textContent = 'The book opens on the live site.'; btn.disabled = true; }
     }).catch(() => {
       if (dead) return;
+      booting = false;
       quiet.hidden = false;
       quiet.textContent = 'The book is resting. Try again in a minute.';
     });

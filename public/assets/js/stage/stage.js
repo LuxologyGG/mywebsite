@@ -35,6 +35,8 @@ export class Stage {
     this._bind();
     this.resize();
     this.surface = addSurface(canvas, (t, dt) => this.frame(t, dt), { fps: 60 });
+    // with motion off nothing here runs on the clock: every redraw goes through redrawSoon()
+    if (this.still) this.surface.pause();
     window.addEventListener('themechange', (ev) => { this.e.setTheme(ev.detail); this.redraw(); });
   }
 
@@ -123,7 +125,7 @@ export class Stage {
   /* home on screen or not: off means no frames and no input at all */
   active(on) {
     this.on = on;
-    if (on) { this.surface.resume(); this.redraw(); } else { this.surface.pause(); this.P.on = false; this.setHot(false); }
+    if (on) { if (!this.still) this.surface.resume(); this.redraw(); } else { this.surface.pause(); this.P.on = false; this.setHot(false); }
   }
 
   setDim(v) { this.dimTarget = v; if (this.still) { this.e.dim = v; this.redrawSoon(); } }

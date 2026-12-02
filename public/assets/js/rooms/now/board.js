@@ -18,6 +18,12 @@ import { h, reduced } from '../../core/util.js';
 const FRAME = 40, STAGGER = 18, ROW_GAP = 90, LABEL = 12;
 const TOP = '▀', BOTTOM = '▄';
 
+/* A tile holds one character. Fancy letters fold to plain ones (NFKC: 𝓗𝓲 -> Hi, ＡＢ -> AB), and
+ * whatever has no one-tile form goes: emoji and anything else outside the basic plane, joiners,
+ * variation selectors, combining marks. Statuses and song titles arrive with all of these. */
+const ODD = /[\u200B-\u200F\u2060-\u2064\uFE00-\uFE0F\p{M}]|[\u{10000}-\u{10FFFF}]/gu;
+const tileText = (s) => String(s ?? '').normalize('NFKC').replace(ODD, '').replace(/\s+/g, ' ').trim();
+
 /* Pack text segments into lines of `cols` tiles. Segments never split unless a
  * single one is wider than a line; whatever does not fit becomes "+N" (when
  * the row allows it) or is cut with an ellipsis. */
@@ -164,7 +170,7 @@ export function createBoard(list, { label = LABEL } = {}) {
       const body = h('span', { class: 'nb-body' });
       // a row keeps its height before its tiles exist, so nothing moves when they arrive
       const el = h('li', { class: 'nb-row', dataset: { row: key }, style: `--lines:${lines}` }, body, sr);
-      const row = { key, label: lab.toUpperCase(), lines, segs, opts, fmt, decorate, el, body, sr, tiles: [], lineEls: [] };
+      const row = { key, label: tileText(lab).toUpperCase(), lines, segs: segs.map((x) => tileText(x).toUpperCase()).filter(Boolean), opts, fmt, decorate, el, body, sr, tiles: [], lineEls: [] };
       rows.push(row); byKey.set(key, row);
       list.append(el);
       return row;
@@ -173,8 +179,8 @@ export function createBoard(list, { label = LABEL } = {}) {
     set(key, segs, { say, label: lab, instant = false } = {}) {
       const row = byKey.get(key);
       if (!row) return;
-      row.segs = (Array.isArray(segs) ? segs : [segs]).map((s) => String(s).toUpperCase());
-      if (lab != null) row.label = lab.toUpperCase();
+      row.segs = (Array.isArray(segs) ? segs : [segs]).map((s) => tileText(s).toUpperCase()).filter(Boolean);
+      if (lab != null) row.label = tileText(lab).toUpperCase();
       if (say != null && row.sr.textContent !== say) row.sr.textContent = say;
       apply(row, instant);
     },

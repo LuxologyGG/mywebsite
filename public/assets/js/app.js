@@ -34,12 +34,14 @@ async function boot() {
   const ctx = { stage, cells, get small() { return window.matchMedia('(max-width: 760px)').matches; } };
   const carry = createCarry(document.querySelector('[data-carry]'));
   let setNav = () => {};
+  let peers = null;
   const router = createRouter({
     rooms: ROOMS,
     ctx,
     carry,
     onEnter: (room) => {
       setNav(room);
+      peers?.clear();
       stage.active(room.id === 'home');
       setFavicon({ room: room.id === 'home' ? 'c' : room.id });
       live.setPage(room.path);
@@ -59,7 +61,7 @@ async function boot() {
     ...SOCIALS.map((s) => ({ group: 'Elsewhere', label: s.label, icon: '↗', run: () => window.open(s.href, '_blank', 'noopener') })),
   ]);
   initInteractions({ router });
-  initPeers();
+  peers = initPeers();
 
   router.start();
   initLive(router.current?.path || '/');

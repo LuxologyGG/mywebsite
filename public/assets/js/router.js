@@ -13,7 +13,7 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
   const main = document.getElementById('room');
   const norm = (p) => (p.replace(/\/+$/, '') || '/');
   const scrolls = new Map();
-  let current = null, cleanup = null, token = 0;
+  let current = null, cleanup = null, token = 0, shownSearch = location.search;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   const indexOf = (r) => rooms.indexOf(r);
@@ -25,6 +25,7 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
     const dir = current ? Math.sign(indexOf(room) - indexOf(current)) || 1 : 0;
     if (push && location.pathname + location.search !== url) history.pushState({ room: room.id }, '', url);
     if (current) scrolls.set(current.id, window.scrollY);
+    shownSearch = location.search;
 
     // the room you are leaving: note its title plate, pin it in place, fade it out
     const old = main.querySelector('.view:not(.leaving)');
@@ -56,9 +57,10 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
       if (my !== token) return;
       window.scrollTo(0, scrolls.get(room.id) || 0);
       const to = carry ? carry.measure(view) : null;
+      // focus first: the flight hides the plate, and the plate is usually what takes focus
+      (view.querySelector('[data-focus]') || main).focus({ preventScroll: true });
       if (from && to && !reduced()) carry.fly(from, to);
       requestAnimationFrame(() => { if (my === token) view.classList.remove('entering'); });
-      (view.querySelector('[data-focus]') || main).focus({ preventScroll: true });
     });
   }
 
@@ -83,7 +85,11 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
     e.preventDefault();
     show(room, { url: url.pathname + url.search, force: room === current && url.search !== location.search });
   });
-  window.addEventListener('popstate', () => show(match(location.pathname) || rooms[0], { push: false }));
+  window.addEventListener('popstate', () => {
+    const room = match(location.pathname) || rooms[0];
+    // Back between two states of one room (/work?b=a, /work?b=b) shows the other state
+    show(room, { push: false, force: room === current && location.search !== shownSearch });
+  });
 
   return {
     go,

@@ -111,7 +111,9 @@ export default {
       open = null;
       o.li.querySelector('.wr-a')?.setAttribute('aria-expanded', 'false');
       o.box.classList.remove('is-open');
-      later(() => { o.em.destroy(); o.box.remove(); }, reduced() ? 0 : 220);
+      // the mark goes now (its canvas, observer and loop surface with it); only the box waits to fold
+      o.em.destroy();
+      later(() => o.box.remove(), reduced() ? 0 : 220);
     }
 
     /* ── the contents ── */

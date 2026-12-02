@@ -84,7 +84,7 @@ export default {
     const cv = ctx.cells(canvasBox, { cellW: 7, cellH: 11, fps: 0, draw: (e) => figure.draw(e) });
 
     // ── the reading line decides which entry is active ──
-    let active = -1, settleT = 0, raf = 0;
+    let active = -1, settleT = 0, swapT = 0, raf = 0;
     const show = (k) => {
       const en = list[k];
       const fill = () => {
@@ -97,7 +97,8 @@ export default {
       if (!dRole.textContent || reduced()) { fill(); return; }
       detail.classList.remove('swap-in');
       detail.classList.add('swap-out');
-      setTimeout(() => { fill(); detail.classList.remove('swap-out'); void detail.offsetWidth; detail.classList.add('swap-in'); }, 120);
+      clearTimeout(swapT);
+      swapT = setTimeout(() => { fill(); detail.classList.remove('swap-out'); void detail.offsetWidth; detail.classList.add('swap-in'); }, 120);
     };
     // the reading line rests at 46% of the screen (phones: a third of the way under the figure), but at
     // the top of the page it starts on the first row and eases down, so the newest entry is the one you see first
@@ -132,7 +133,7 @@ export default {
     const onResize = () => { measureTop(); onScroll(); };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
-    requestAnimationFrame(update);
+    raf = requestAnimationFrame(update);
     show(0);
 
     // ── rows: click brings an entry to the reading line (phones: opens it in place) ──
@@ -161,7 +162,7 @@ export default {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       cancelAnimationFrame(raf);
-      clearTimeout(settleT);
+      clearTimeout(settleT); clearTimeout(swapT);
       cv.destroy();
     };
   },

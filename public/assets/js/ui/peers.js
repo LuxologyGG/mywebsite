@@ -14,13 +14,13 @@ export function initPeers() {
   document.body.append(layer);
   const marks = new Map();
   const drop = (id) => { const m = marks.get(id); if (!m) return; clearTimeout(m.t); m.el.remove(); marks.delete(id); };
+  const label = (id) => { const p = live.state.peers.get(id); return p ? clock(p.tz) : ''; };
   live.on((type, data) => {
     if (type === 'cur') {
       if (!(data.x >= 0 && data.x <= 1 && data.y >= 0 && data.y <= 1)) return;
       let m = marks.get(data.id);
       if (!m) {
-        const p = live.state.peers.get(data.id);
-        m = { el: h('div', { class: 'peer' }, h('i'), h('span', { text: p ? clock(p.tz) : '' })), t: 0 };
+        m = { el: h('div', { class: 'peer' }, h('i'), h('span', { text: label(data.id) })), t: 0 };
         layer.append(m.el);
         marks.set(data.id, m);
       }
@@ -30,5 +30,11 @@ export function initPeers() {
       m.t = setTimeout(() => m.el.classList.add('gone'), 6000);
     } else if (type === 'leave') drop(data);
     else if (type === 'presence') { for (const id of marks.keys()) if (!live.state.peers.has(id)) drop(id); }
+    else if (type === 'tick') {
+      // their clocks keep time: a label only changes when its minute turns
+      for (const [id, m] of marks) { const s = m.el.lastChild, t = label(id); if (s.textContent !== t) s.textContent = t; }
+    }
   });
+  // marks belong to the room they were made on: a room change clears them
+  return { clear() { for (const id of [...marks.keys()]) drop(id); } };
 }
