@@ -94,21 +94,30 @@ export default {
     const emblem = createEmblem(marginEmb, G);
     const parked = createEmblem(headEmb, G, { align: 'center', size: 2, pad: 22 });
     parked.mark('plane');
-    let plane = null;
+    let plane = null, back = null;
+    /* while the game is up, the page under it can't be tabbed into or clicked; it is left exactly as it was */
+    const behind = () => [wr, papersSec, folio, view.querySelector('.next-room')].filter(Boolean);
+    const game = () => (plane ||= createPlane(ctx, {
+      glyphs: G,
+      words: () => wordsOf(posts),
+      signs: () => posts.filter((p) => markFor(p.title) !== 'asterism').map((p) => ({ id: markFor(p.title), title: shortOf(p.title) })),
+      onClose: (leaving) => {
+        behind().forEach((el) => { el.inert = false; });
+        if (!leaving && back?.isConnected) back.focus({ preventScroll: true });
+        back = null;
+        // the game was the URL's (?play=plane): it is over now, so a reload shows the page
+        const q = new URLSearchParams(location.search);
+        if (q.get('play') === 'plane') { q.delete('play'); const s = q.toString(); history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`); }
+      },
+    }));
     function play(src) {
-      plane ||= createPlane(view, ctx, {
-        glyphs: G,
-        words: () => wordsOf(posts),
-        signs: () => posts.filter((p) => markFor(p.title) !== 'asterism').map((p) => ({ id: markFor(p.title), title: shortOf(p.title) })),
-        onClose: () => {
-          // the game was the URL's (?play=plane): it is over now, so a reload shows the page
-          const q = new URLSearchParams(location.search);
-          if (q.get('play') === 'plane') { q.delete('play'); const s = q.toString(); history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`); }
-        },
-      });
+      game();
       if (plane.isOpen) return;
       if (src) kickToy(src);
+      back = src || (document.activeElement !== document.body ? document.activeElement : null);
       plane.open({ from: sheet() });
+      // the page goes inert a frame later, so its style work never lands in the frame that opens the game
+      requestAnimationFrame(() => { if (plane?.isOpen) behind().forEach((el) => { el.inert = true; }); });
     }
     function kickToy(el) {
       const r = el.getBoundingClientRect();
@@ -166,8 +175,7 @@ export default {
       li.append(box);
       const em = createEmblem(emb, G);
       em.show(p);
-      const offPoke = (e) => em.poke(e.clientX, e.clientY, 1.3);
-      emb.addEventListener('pointerdown', offPoke);
+      emb.addEventListener('pointerdown', (e) => em.poke(e.clientX, e.clientY, 1.3));
       emb.addEventListener('click', () => play(null));
       chip.addEventListener('click', () => play(chip));
       li.querySelector('.wr-a')?.setAttribute('aria-expanded', 'true');
@@ -392,13 +400,28 @@ export default {
     if (q.get('play') === 'plane') later(() => play(null), reduced() ? 120 : 650);
 
     live = { play: () => play(null) };
-    // the game's glyphs, made while the reader reads, so the fold's first frame has them ready
-    let unwarm = () => {};
+    // the game's glyphs are made while the reader reads; its stage when a hand goes towards a way in (a pointer
+    // over a toy or a chip, a finger on one, a chip focused), so the fold's first frame only has to show it
+    let unwarm = () => {}, prep = 0;
+    const ric = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
+    const cic = window.cancelIdleCallback || clearTimeout;
     later(() => { unwarm = G.warm([['ink', 1], ['ink-2', 1], ['ink-3', 1], ['ink-4', 1], ['accent', 1], ['ink', 2], ['ink-2', 2]]); }, 1500);
+    const prime = (e) => {
+      if (plane || prep) return;
+      if (e.type === 'pointerdown') { game().prepare(); return; }
+      prep = ric(() => { prep = 0; game().prepare(); }, { timeout: 150 });
+    };
+    for (const el of [margin, headToy, papersSec.querySelector('.rs-play')].filter(Boolean)) {
+      on(el, 'pointerenter', prime);
+      on(el, 'pointerdown', prime);
+      on(el, 'focusin', prime);
+    }
+    on(toc, 'pointerdown', (e) => { if (e.target.closest('.wr-inl .wr-toy')) prime(e); });
 
     return () => {
       live = null;
       unwarm();
+      if (prep) cic(prep);
       off();
       offs.forEach((f) => f());
       timers.forEach((t) => clearTimeout(t));

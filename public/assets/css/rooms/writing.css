@@ -106,7 +106,7 @@
 .wr-empty { margin: 40px 0 0; font: italic 400 22px/1.3 var(--display); color: var(--ink-3); }
 .wr-empty .link { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 /* the folio: which page of the site this is */
-.wr-folio { max-width: var(--maxw); margin: 64px auto 0; padding: 0 var(--gutter); text-align: center; font: 400 11px/1 var(--mono); letter-spacing: 2px; color: var(--ink-4); }
+.wr-folio { max-width: var(--maxw); margin: 64px auto 40px; padding: 0 var(--gutter); text-align: center; font: 400 11px/1 var(--mono); letter-spacing: 2px; color: var(--ink-4); }
 
 /* the inline note (no margin to put it in): it springs open under its title */
 .wr-inl { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s var(--spring), opacity .18s cubic-bezier(.2, 0, 0, 1); }
@@ -256,7 +256,7 @@ html.pl-open .frame { background: var(--bg); border-bottom-color: var(--line); }
   .wr-t { font-size: 21px; line-height: 1.3; }
   .wr-ld { flex-basis: 20px; min-width: 20px; }
   .wr-inl .wr-toy { margin-left: 26px; }
-  .wr-folio { margin-top: 44px; }
+  .wr-folio { margin: 44px auto 28px; }
 
   .v-writing .wr-papers { padding-top: 14px; }
   .rs-fig { display: block; } /* no spread to run across: the figure is the column's width */

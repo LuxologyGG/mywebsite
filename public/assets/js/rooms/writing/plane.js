@@ -48,7 +48,7 @@ const SESSION_SEED = (Math.random() * 1e9) | 0; // one world per visit, so "agai
 const BOOKS = ['on suffering', 'on living longer', 'on minds', 'papers', 'notes', 'writing', 'on medicine'];
 const NUM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = () => [], onClose } = {}) {
+export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => [], onClose } = {}) {
   let built = false, stage, worldEl, top, tctx, tip, cv, game, ro, drive;
   let W = 0, H = 0, dpr = 1, PXM = 9, viewM = 100, SR = { left: 0, top: 0 };
   let phase = 'off'; // off | intro | ready | aim | fly | land | done
@@ -60,6 +60,7 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
   let bonus = 0, loops = 0, gotStars = 0, loopBase = 0, shown = -1, stallT = 0, stallCool = 0, gustCool = 0, best = null;
   let trail = [], trailT = 0, landing = null, intro = null, dust = [], shake = 0;
   let clock = 0, flightT = 0; // ambient time (frozen under reduced motion) and time in the air
+  let night = true;
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const pts = [];
@@ -72,7 +73,8 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
     top = h('canvas', { class: 'pl-top', 'aria-hidden': 'true' });
     tip = h('p', { class: 'pl-tip', 'aria-hidden': 'true' });
     stage = h('div', { class: 'pl', hidden: true, role: 'region', 'aria-label': 'paper plane' }, worldEl, top, tip);
-    view.append(stage);
+    // on the body, beside the effects overlay, not in the room: building it never touches the page's own tree
+    document.body.append(stage);
     tctx = top.getContext('2d');
     // the game's own loop surface, made before the world's so it runs first in every frame: the world
     // is then drawn with the camera this frame moved to, never the last one
@@ -141,6 +143,7 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
     void stage.offsetWidth;
     stage.classList.add('is-on');
     document.documentElement.classList.add('pl-open');
+    night = document.documentElement.dataset.theme !== 'light';
     clock = 0;
     if (from && !reduced()) startIntro(from);
     else { phase = 'ready'; game.open(); }
@@ -161,7 +164,7 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
     later(() => { if (phase === 'off') stage.hidden = true; }, reduced() ? 0 : 240);
     // the page under the stage never moved; make sure nothing scrolled it either (unless the room is going)
     if (!leaving && Math.abs(window.scrollY - scroll0) > 1) window.scrollTo(0, scroll0);
-    onClose?.();
+    onClose?.(leaving);
   }
 
   /* ── the line under the plane ── */
@@ -222,7 +225,7 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
   };
   const onBlur = () => { keys = { up: false, down: false }; };
   const onWheel = (e) => e.preventDefault();
-  const onTheme = () => { worldDirty = true; requestAnimationFrame(wake); };
+  const onTheme = () => { worldDirty = true; night = document.documentElement.dataset.theme !== 'light'; requestAnimationFrame(wake); };
   let listening = false;
   function listen(on) {
     if (on === listening || !stage) return;
@@ -391,12 +394,15 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
   }
   /* the word written in the ground where the plane came down */
   function wordAt(x) {
-    const s = world.strata[0], col = Math.floor((x * PXM) / 7);
-    let a = ((((col + 11) % s.length) + s.length) % s.length), b = a;
-    if (s[a] === ' ') { a++; b = a; }
-    while (a > 0 && s[a - 1] !== ' ') a--;
-    while (b < s.length && s[b] !== ' ') b++;
-    return s.slice(a, b).trim();
+    // the first row of words under the surface where it came down, read out to the spaces either side
+    const wc = Math.floor((x * PXM) / 7), r = Math.floor(sy(world.ground(x)) / 11) + 1;
+    if (textAt(wc, r) === ' ') return wordAt(x + 7 / PXM);
+    let a = wc, b = wc, guard = 0;
+    while (textAt(a - 1, r) !== ' ' && guard++ < 40) a--;
+    while (textAt(b + 1, r) !== ' ' && guard++ < 80) b++;
+    let w = '';
+    for (let c = a; c <= b; c++) w += textAt(c, r);
+    return w.trim();
   }
 
   /* ── a frame: the game's loop surface ── */
@@ -434,9 +440,13 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
     drawStack(e, col0, cw, ch);
   }
 
+  /* the letter of the ground's text at a world column and a screen row */
+  function textAt(wc, r) {
+    const line = world.strata[r % world.strata.length], len = line.length;
+    return line[(((wc + r * 11) % len) + len) % len];
+  }
   function drawGround(e, col0, cw, ch) {
     const { cols, rows } = e;
-    const S = world.strata;
     const surf = grey(0.86);
     const rowOf = (wc) => (H - world.ground(((wc + 0.5) * cw) / PXM) * PXM) / ch;
     let prev = Math.floor(rowOf(col0 - 1)), rf = rowOf(col0);
@@ -449,11 +459,11 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
         // a steep side gets a stroke up to its neighbour's surface
         if (next < r0 - 1) for (let r = Math.max(0, next + 1); r < r0; r++) e.put(r * cols + c, -1, 0, gi('/'), surf, 0.9);
         if (prev < r0 - 1) for (let r = Math.max(0, prev + 1); r < r0; r++) e.put(r * cols + c, -1, 0, gi('\\'), surf, 0.9);
-        // and under it, the words, dimmer the deeper they lie
+        // and under it, the words: lines of the titles on fixed rows, as if the hills were cut out of a page,
+        // dimmer the deeper they lie
         for (let r = Math.max(r0 + 1, 0); r < rows; r++) {
-          const k = r - r0, row = S[(k - 1) % S.length], len = row.length;
-          const chr = row[(((wc + k * 11) % len) + len) % len];
-          if (chr !== ' ') e.put(r * cols + c, -1, 0, gi(chr), grey(Math.max(0.2, 0.64 - k * 0.07)), 1);
+          const chr = textAt(wc, r);
+          if (chr !== ' ') e.put(r * cols + c, -1, 0, gi(chr), grey(Math.max(0.2, 0.64 - (r - r0) * 0.07)), 1);
         }
       }
       prev = r0; rf = rfNext;
@@ -539,6 +549,23 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, top.width, top.height);
     const X = (x) => (x * PXM - camPx) * D, Y = (y) => (H - y * PXM + shy) * D;
+    // a few faint stars when it is dark, nearly still
+    if (night) {
+      for (let i = 0; i < 26; i++) {
+        const px = ((hash(i * 9.1) * (W + 200) - camPx * 0.04) % (W + 200) + W + 200) % (W + 200) - 100;
+        const a = 0.25 + 0.2 * (reduced() ? 1 : Math.sin(clock * (0.6 + hash(i) * 1.4) + i));
+        G.draw(g, i % 7 ? '·' : '+', 'ink-4', px * D, (60 + hash(i * 4.7) * H * 0.42 + shy) * D, { alpha: a });
+      }
+    }
+    // far hills: one dim ridge at a third of the camera's speed, never over the near ground
+    for (let x = 0; x <= W; x += 7) {
+      const rx = x + camPx * 0.32;
+      const hgt = 120 + 46 * Math.sin(rx / 260) + 20 * Math.sin(rx / 103 + 1.3) + 7 * Math.sin(rx / 37 + 0.4);
+      const near = world.ground((x + camPx) / PXM) * PXM;
+      if (hgt < near + 16) continue;
+      const slope = (46 / 260) * Math.cos(rx / 260) + (20 / 103) * Math.cos(rx / 103 + 1.3);
+      G.draw(g, Math.abs(slope) > 0.09 ? '.' : Math.abs(slope) > 0.03 ? '-' : '\'', 'ink-4', x * D, (H - hgt + shy) * D, { alpha: 0.5 });
+    }
     // clouds: the titles' words, high and slow (parallax: half the camera's speed, and a breeze)
     const list = words();
     if (list.length) {
@@ -708,6 +735,8 @@ export function createPlane(view, ctx, { glyphs: G, words = () => [], signs = ()
 
   return {
     open,
+    /* build the stage now, hidden, so the first click only has to show it */
+    prepare() { build(); },
     close() { if (phase === 'intro') finish(); else if (game && game.state !== 'idle') game.close(); },
     get isOpen() { return phase !== 'off'; },
     destroy() {
