@@ -205,6 +205,11 @@ html[data-theme='light'] .v-now {
   --frost: linear-gradient(180deg, var(--glass-edge), transparent 30%), var(--frost-c);
   --frost-hi: linear-gradient(180deg, var(--glass-edge), transparent 30%), var(--frost-hc);
 }
+/* less transparency asked for: the same panels, solid */
+@media (prefers-reduced-transparency: reduce) {
+  .v-now { --frost-c: var(--bg-2); --frost-hc: color-mix(in srgb, var(--bg-2) 94%, var(--ink)); }
+  html[data-theme='light'] .v-now { --frost-c: var(--lit); --frost-hc: var(--lit); }
+}
 .gb-signbox {
   display: grid; gap: 9px;
   /* landing on #sign keeps the title in view above it */
@@ -281,7 +286,7 @@ html[data-theme='light'] .v-now {
 .gk-game { color: var(--ink-2); }
 .gk-game .gk-pin { color: var(--accent); }
 /* the game's way in for a keyboard (site.css draws it when it has the focus) */
-.gb-map .play-key { left: 12px; bottom: 12px; }
+.gb-map .play-key { right: 12px; bottom: 12px; }
 /* while it plays, the map is the game's: the guestbook's labels step aside */
 .gb-map.playing { cursor: crosshair; touch-action: none; }
 .gb-land-cv { transition: opacity .3s; }
@@ -295,6 +300,8 @@ html[data-theme='light'] .v-now {
   -webkit-backdrop-filter: none; backdrop-filter: none;
   background: linear-gradient(180deg, var(--glass-hi), transparent 50%), color-mix(in srgb, var(--bg-2) 90%, transparent);
 }
+/* the hint as wide as it needs (from left: 50% it could only take half the map) and above the HUD */
+.gb-map .gs-how { width: max-content; bottom: 58px; }
 .gb-map.playing .gb-place, .gb:has(.gb-map.playing) .gb-filters { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .pt-hud {
   position: absolute; left: 12px; bottom: 10px; z-index: 7; display: flex; gap: 10px; margin: 0;
