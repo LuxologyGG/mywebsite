@@ -5,17 +5,25 @@
  * follows the drawing (in the dark it glows; in the light it is ink), with
  * the stipple pressed into the skin as dots, the lines left as gaps, the
  * hair as dark textured tiles. That raster is drawn once. After that only
- * the eyes (and the cheeks) are ever redrawn, at half-cell precision:
+ * the eyes are ever redrawn, at half-cell precision.
  *
- *  - the pupils follow the pointer, or the pet when you leave him be, or the
- *    ball during keepy-uppy (they cross when you point at his nose)
- *  - he blinks every few seconds
- *  - poke him: he squints, winks, blushes, says something short
- *  - during the game he watches, cheers on streaks and winces when it lands
+ * His eyes are wherever he really is (his Discord presence, see mood()):
+ *  - online: they follow the pointer (or the pet, or the ball) and blink
+ *  - idle: half lids, slow blinks, and now and then he nods off
+ *  - do not disturb: narrowed, steady, glancing at you only for a moment
+ *  - offline: shut, and the whole portrait a little dimmer
+ *  - listening: a note in each lens, and his head bobs to it
+ *  - playing a game: a little invader in each lens, marching
+ *  - coding: reading along a line of code, the glasses catching the screen
+ * A poke gets something physical (a squint, a blink, a jiggle, his eyes on
+ * his own nose); the game swaps the eyes for a moment (knocked out, stars).
  *
- *   const face = createFace(room, { onPoke })
- *   face.look(x, y)  face.react(kind, text)  face.say(text)
+ *   const face = createFace(room, { onPoke, onLayout })
+ *   face.look(x, y, from)   from: 'ptr' | 'pet' | 'ball'
+ *   face.react(kind)        'cheer' | 'star' | 'wince' | 'ko' | 'wide'
+ *   face.mood({ status, act, music })
  *   face.collider()  -> { x, y, r } in client px (the pet bounces off it)
+ *   face.box()       -> { left, top, width, height } in client px, or null
  *   face.destroy()
  */
 
@@ -41,18 +49,43 @@ const LID = [
   [[304, 315], [312, 309.5], [320, 306], [334, 303.5], [345, 304], [358, 308]],
 ];
 const PUPIL_R = [9.6, 9.3];
-const CHEEK = [[205, 374], [372, 364]];
 const HEAD = { x: 298, y: 292, r: 170 };
 
 const RAMP = ' .·:-=+*#%@';
-/* little pictures for the eyes, a quarter cell per pixel (quarters are tall, so they run wide):
- * in love, starstruck, dizzy */
+/* little pictures for the eyes, a quarter cell per pixel (quarters are tall, so they run wide) */
 const MARKS = {
-  love: ['.XX.XX.', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'],
   star: ['...X...', '..XXX..', 'XXXXXXX', '..XXX..', '...X...'],
   dizzy: ['.XXXXX.', 'X.....X', 'X..XX.X', 'X.....X', '.XXXX..'],
+  note: ['...XX..', '...X.X.', '...X..X', 'XXXX...', 'XXX....'],
+  notes: ['.XXXXXX', '.X....X', '.X....X', 'XX...XX', 'XX...XX'],
+  bug: ['.X.....X.', '..XXXXX..', '.XX.X.XX.', 'XXXXXXXXX', 'X.XXXXX.X', '..X...X..'],
+  bug2: ['.X.....X.', 'X.XXXXX.X', 'XXX.X.XXX', 'XXXXXXXXX', '..XXXXX..', '.X.....X.'],
 };
-const LINES = ['hey', 'that tickles', 'again!', 'hi :)', 'oi', 'boop'];
+const HOT = new Set(['star', 'note', 'notes', 'bug', 'bug2']);
+
+/* the resting look for each mood (see mood()): lid is how far the upper lids come down at rest,
+ * tilt brings the inner corners down (focused), follow is how much of the pointer the eyes take,
+ * ease how fast they get there, blink the gap between blinks (ms), blinkS how long one takes */
+const REST = {
+  online: { lid: 0, follow: 1, ease: 24, blink: [2200, 6000], blinkS: 0.16 },
+  idle: { lid: 0.5, follow: 0.55, ease: 3.5, blink: [3600, 7500], blinkS: 0.46, droop: 0.42, nod: true },
+  dnd: { lid: 0.36, tilt: 5, follow: 0.4, ease: 14, blink: [5000, 9500], blinkS: 0.13, work: 'screen' },
+  offline: { shut: true, follow: 0, ease: 6 },
+  listening: { lid: 0.08, follow: 0, ease: 10, blink: [2600, 6000], blinkS: 0.16, marks: ['note', 'notes'] },
+  playing: { lid: 0.12, follow: 0, ease: 10, blink: [3000, 7000], blinkS: 0.14, marks: ['bug', 'bug2'], march: true },
+  coding: { lid: 0.2, follow: 0.6, ease: 18, blink: [3200, 7000], blinkS: 0.14, work: 'read', code: true },
+  watching: { lid: 0.06, follow: 0.5, ease: 9, blink: [6000, 11000], blinkS: 0.16, work: 'screen' },
+};
+const restName = (m) => {
+  if (m.status === 'offline') return 'offline';
+  if (m.status === 'idle') return 'idle';
+  if (m.act === 'coding') return 'coding';
+  if (m.act === 'playing') return 'playing';
+  if (m.act === 'watching') return 'watching';
+  if (m.music) return 'listening';
+  if (m.status === 'dnd') return 'dnd';
+  return 'online';
+};
 
 let imgPromise = null;
 function loadImage() {
@@ -71,25 +104,28 @@ function loadImage() {
 /* cell kinds in the raster (MIXED cells are drawn a quarter at a time) */
 const NONE = 0, SKIN = 1, MIXED = 2, LINE = 3, MASS = 4, WHITE = 5;
 
-export function createFace(room, { onPoke } = {}) {
+export function createFace(room, { onPoke, onLayout } = {}) {
   const canvas = h('canvas', { class: 'h-face-cv', 'aria-hidden': 'true' });
   const wrap = h('div', { class: 'h-face', 'aria-hidden': 'true' }, canvas);
-  const bubble = h('p', { class: 'h-say', 'aria-hidden': 'true' });
-  room.append(wrap, bubble);
+  room.append(wrap);
 
   const e = new AsciiCanvas(canvas, { cellW: 7, cellH: 11, transparent: true, grid: false, webgl: false, font: CELL_FONT });
   const g = canvas.getContext('2d');
   let base = null, cols = 0, rows = 0, left = 0, top = 0, kx = 1, ky = 1, ready = false, dead = false;
   let kind = null, inkM = null;
-  let eyeBox = [], cheekBox = [], lensCells = [];
-  const lastKey = ['', '', '', ''];
+  let eyeBox = [], lensCells = [];
+  const lastKey = ['', ''];
 
   // gaze and lids
-  const eye = [0, 1].map(() => ({ gx: 0, gy: 0, tx: 0, ty: 0 }));
-  let blink = 0, blinkT = -1, blinkTimer = 0, blink2 = 0, blush = 0, blushT = 0;
+  const eye = [0, 1].map(() => ({ gx: 0, gy: 0, tx: 0, ty: 0, px: 0, py: 0 }));
+  let blink = 0, blinkT = -1, blinkTimer = 0, blink2 = 0, blinkS = 0.16;
   let expr = null; // { kind, until, which: 'both' | 0 | 1 }
-  let sayT = 0, greetT = 0, pokes = [], pokeN = 0, greeted = false, holdLook = 0;
+  let pokes = [], holdLook = 0, glanceUntil = 0;
   let clock = 0;
+  // the mood: its name, its resting look, and what eases toward it
+  let moodName = 'online', R = REST.online, pending = null, lidRest = 0, tiltRest = 0;
+  let markI = 0, codeY = 0, work = { tx: -0.5, ty: 0.36, n: 0 };
+  let beatTimer = 0, codeTimer = 0, readTimer = 0, nodTimer = 0, catchTimer = 0, nodAnim = null, bobbing = false;
 
   const surf = addSurface(canvas, tick, { fps: 60 });
   surf.pause();
@@ -100,7 +136,6 @@ export function createFace(room, { onPoke } = {}) {
   function layout() {
     away = window.matchMedia('(max-width: 760px)').matches;
     wrap.hidden = away;
-    if (away) bubble.classList.remove('on');
     const stageE = window.__stage?.e;
     const cw = stageE?.cellW || 7, chh = stageE?.cellH || 11;
     const W = window.innerWidth, H = window.innerHeight;
@@ -116,7 +151,7 @@ export function createFace(room, { onPoke } = {}) {
     const changed = nc !== cols || nr !== rows;
     cols = nc; rows = nr;
     kx = cols / SRC.w; ky = rows / SRC.h;
-    placeBubble();
+    onLayout?.(away ? null : { left: x, top: y, width: nc * cw, height: nr * chh });
     return changed;
   }
 
@@ -285,7 +320,6 @@ export function createFace(room, { onPoke } = {}) {
       for (let j = 0; j < lc.length; j += 2) { c0 = Math.min(c0, lc[j]); c1 = Math.max(c1, lc[j]); r0 = Math.min(r0, lc[j + 1]); r1 = Math.max(r1, lc[j + 1]); }
       return { c0, r0, c1, r1 };
     });
-    cheekBox = CHEEK.map(([x, y]) => { const [c, r] = toCell(x, y); return { c0: Math.round(c) - 1, r0: Math.round(r), c1: Math.round(c) + 1, r1: Math.round(r) }; });
     qbuf = eyeBox.map((b) => new Uint8Array((b.c1 - b.c0 + 1) * 2 * (b.r1 - b.r0 + 1) * 2));
     lidBuf = eyeBox.map((b) => new Int16Array((b.c1 - b.c0 + 1) * 2));
     maskBuf = lensCells.map((lc) => new Uint8Array(lc.length / 2));
@@ -315,18 +349,8 @@ export function createFace(room, { onPoke } = {}) {
     }
     g.globalAlpha = 1;
   }
-  function glyph(c, r, chr, color, alpha = 1) {
-    const cw = e.cw, ch = e.ch;
-    const px = Math.min(ch, Math.round((cw * 11) / 7));
-    g.font = `${px}px ${CELL_FONT}`;
-    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.globalAlpha = alpha;
-    g.fillStyle = color;
-    g.fillText(chr, c * cw + Math.round((cw - px * 0.6364) / 2), r * ch + Math.round(ch * 0.82));
-    g.globalAlpha = 1;
-  }
 
-  /* what the eye looks like right now: strokes, a lid, a pupil, maybe a glyph instead */
+  /* what the eye looks like right now: strokes, a lid, a pupil, maybe a picture instead */
   function eyeShape(k) {
     const L = LENS[k];
     const ex = expr && (expr.which === 'both' || expr.which === k) ? expr.kind : null;
@@ -337,15 +361,23 @@ export function createFace(room, { onPoke } = {}) {
     const s = eye[k];
     // surprised: the lids fly up out of sight and the pupils go small and round, mid-lens
     if (ex === 'wide') return { lid: null, pupil: { x: L.cx + s.gx * 13, y: L.cy + s.gy * 9, r: 7 } };
-    const close = ex === 'closed' ? 1 : blink;
-    const lid = close < 0.001 ? LID[k] : LID[k].map(([x, y]) => {
+    // at rest: the mood's lids (a peek opens one shut eye for a moment)
+    const peek = ex === 'peek';
+    const shut = (R.shut && !peek) || ex === 'closed';
+    const rest = peek ? 0 : lidRest;
+    const close = shut ? 1 : Math.max(rest, mix(rest, 1, blink));
+    const tilt = peek ? 0 : tiltRest * (1 - close);
+    const lid = close < 0.001 && tilt < 0.05 ? LID[k] : LID[k].map(([x, y]) => {
       const u = (x - L.cx) / (L.rx * 0.85);
-      return [x, mix(y, L.cy + 3 + 7 * (1 - Math.min(1, u * u)), close)];
+      const inner = clamp(k === 0 ? u : -u, 0, 1); // toward his nose
+      return [x, mix(y, L.cy + 3 + 7 * (1 - Math.min(1, u * u)), close) + tilt * inner];
     });
     const out = { lid, close };
     const px = L.cx + s.gx * 19, py = L.cy - 3.5 + (s.gy > 0 ? s.gy * 10 : s.gy * 3.5);
-    if (MARKS[ex]) out.mark = { x: L.cx, y: L.cy + 5, rows: MARKS[ex], hot: ex !== 'dizzy' };
-    else if (close < 0.6) out.pupil = { x: px, y: py, r: PUPIL_R[k] };
+    const mk = MARKS[ex] ? ex : !ex && R.marks && blink < 0.5 ? R.marks[(markI + (R.march ? 0 : k)) % R.marks.length] : null;
+    if (mk) { out.mark = { x: L.cx, y: L.cy + 5, rows: MARKS[mk], hot: HOT.has(mk) }; out.lid = close > 0.2 ? lid : LID[k]; }
+    else if (close < 0.6 && !(R.marks && !ex)) out.pupil = { x: px, y: py, r: PUPIL_R[k] };
+    if (!ex && R.code && close < 0.6) out.code = codeY;
     return out;
   }
 
@@ -395,6 +427,27 @@ export function createFace(room, { onPoke } = {}) {
     return lid[lid.length - 1][1];
   }
 
+  /* coding: his screen in his glasses, a few lines of code (the same lines in both lenses), scrolled
+   * by `scroll` quarters; a line is a quarter tall with a quarter of gap under it. The low four bits
+   * are the words, the high four the first word of a line (a keyword: it gets the accent) */
+  function codeMask(k, c, r, scroll) {
+    const b = eyeBox[k];
+    let mk = 0;
+    for (let q = 0; q < 4; q++) {
+      const qx = (c - b.c0) * 2 + (q & 1), qy = (r - b.r0) * 2 + (q >> 1) + scroll;
+      if (qy & 1) continue;
+      const line = qy >> 1;
+      const indent = 2 + Math.floor(hash2(line * 1.31, 7.7) * 3) * 2;
+      const len = 4 + Math.floor(hash2(line * 0.77, 3.1) * 8);
+      const x = qx - indent;
+      if (x < 0 || x >= len) continue;
+      const kw = len > 5 ? 2 + Math.floor(hash2(line, 1.3) * 2) : 0; // where the keyword ends, and a space
+      if (kw && x === kw) continue;
+      mk |= (kw && x < kw ? 16 : 1) << q;
+    }
+    return mk;
+  }
+
   function paintEye(k, force) {
     const sh = eyeShape(k);
     const lc = lensCells[k];
@@ -417,11 +470,13 @@ export function createFace(room, { onPoke } = {}) {
         for (let x = 0; x < w0; x++) {
           if (m.rows[y][x] !== 'X') continue;
           const qx = mx0 + x, qy = my0 + y, ck = (qy >> 1) * 4096 + (qx >> 1);
+          if (!inLens(LENS[k], SRC.x + (qx + 0.5) / (2 * kx), SRC.y + (qy + 0.5) / (2 * ky), 1)) continue; // never over the frame
           marks.set(ck, (marks.get(ck) || 0) | (1 << ((qy & 1) * 2 + (qx & 1))));
         }
       }
       key = `${key}|${mx0},${my0},${m.rows.join('/')}`;
     }
+    if (sh.code != null) key = `${key}|c${sh.code}`;
     if (!force && key === lastKey[k]) return;
     lastKey[k] = key;
     restore(eyeBox[k]);
@@ -432,24 +487,17 @@ export function createFace(room, { onPoke } = {}) {
       if (dark) quads(lc[j], lc[j + 1], 15 & ~mk, pal[grey(0.84)]);
       else quads(lc[j], lc[j + 1], mk, pal[grey(0.9)]);
     }
+    if (sh.code != null) {
+      const words = pal[grey(dark ? 0.42 : 0.55)], key = pal[red(dark ? 0.8 : 0.9)];
+      for (let j = 0; j < lc.length; j += 2) {
+        const mk = codeMask(k, lc[j], lc[j + 1], sh.code), open = ~masks[j / 2];
+        if (mk & 15 & open) quads(lc[j], lc[j + 1], mk & 15 & open, words, 0.85);
+        if ((mk >> 4) & open) quads(lc[j], lc[j + 1], (mk >> 4) & open, key, 0.9);
+      }
+    }
     if (marks) {
       const col = pal[sh.mark.hot ? red(dark ? 0.8 : 0.95) : grey(dark ? 0.05 : 0.9)];
       for (const [ck, mk] of marks) quads(ck % 4096, Math.floor(ck / 4096), mk, col);
-    }
-  }
-
-  function paintCheek(k, force) {
-    const b = cheekBox[k];
-    const a = Math.min(1, blush * 1.3);
-    const key = a > 0.02 ? a.toFixed(1) : '';
-    if (!force && key === lastKey[2 + k]) return;
-    lastKey[2 + k] = key;
-    restore(b);
-    if (!key) return;
-    const pal = e.atlas().pal;
-    for (let c = b.c0; c <= b.c1; c++) {
-      quads(c, b.r0, 15, pal[red(0.55)], a * 0.9);
-      glyph(c, b.r0, '/', pal[red(1)], a);
     }
   }
 
@@ -457,61 +505,108 @@ export function createFace(room, { onPoke } = {}) {
   function paint(force = false) {
     if (!base) return;
     paintEye(0, force); paintEye(1, force);
-    paintCheek(0, force); paintCheek(1, force);
   }
 
-  /* ── the clock: gaze easing, blinks, expressions ── */
+  /* ── the clock: gaze easing, blinks, the mood's lids, expressions ── */
   function tick(t, dt) {
     if (!ready || dead) { surf.pause(); return; }
     dt = Math.min(dt, 0.05);
     clock += dt;
     const snap = reduced();
     let moving = false;
+    // where the eyes go: the pointer (as much of it as the mood takes), or his work when he is busy
+    const busy = R.work && clock > glanceUntil && clock > holdLook;
     for (let k = 0; k < 2; k++) {
       const s = eye[k];
-      const kk = snap ? 1 : 1 - Math.exp(-dt * 24);
-      s.gx += (s.tx - s.gx) * kk; s.gy += (s.ty - s.gy) * kk;
-      if (Math.abs(s.tx - s.gx) + Math.abs(s.ty - s.gy) > 0.004) moving = true;
+      let tx = s.tx * R.follow, ty = s.ty * R.follow;
+      if (busy) { tx = work.tx; ty = work.ty; }
+      else if (clock < glanceUntil || clock < holdLook) { tx = s.tx; ty = s.ty; }
+      if (R.droop) ty = clamp(ty * 0.5 + R.droop, -1, 1);
+      const kk = snap ? 1 : 1 - Math.exp(-dt * (clock < holdLook ? 24 : R.ease));
+      s.gx += (tx - s.gx) * kk; s.gy += (ty - s.gy) * kk;
+      if (Math.abs(tx - s.gx) + Math.abs(ty - s.gy) > 0.004) moving = true;
     }
     if (blinkT >= 0) {
       blinkT += dt;
-      const d = 0.16;
-      blink = blinkT >= d ? 0 : Math.sin((Math.PI * blinkT) / d);
-      if (blinkT >= d) { blinkT = -1; if (blink2) { blink2 = 0; blinkT = -0.12; } }
+      blink = blinkT >= blinkS ? 0 : Math.sin((Math.PI * blinkT) / blinkS);
+      // a new mood comes in behind the lids
+      if (pending && blinkT >= blinkS * 0.5) setRest(pending);
+      if (blinkT >= blinkS) { blinkT = -1; if (blink2) { blink2 = 0; blinkT = -0.12; } }
     } else if (blinkT > -1 && blinkT < 0) {
       blinkT += dt; // the gap before a double blink's second one
       if (blinkT >= 0) blinkT = 0;
     }
+    if (pending && blinkT === -1) setRest(pending);
+    const lidT = R.lid || 0, tiltT = R.tilt || 0;
+    const kl = snap ? 1 : 1 - Math.exp(-dt * 5);
+    lidRest += (lidT - lidRest) * kl; tiltRest += (tiltT - tiltRest) * kl;
+    if (Math.abs(lidT - lidRest) + Math.abs(tiltT - tiltRest) * 0.1 > 0.003) moving = true;
+    else { lidRest = lidT; tiltRest = tiltT; }
     if (expr && clock > expr.until) expr = null;
-    if (blushT > 0) { blushT -= dt; blush = Math.min(1, blush + dt * 6); } else blush = Math.max(0, blush - dt * 1.4);
     paint();
-    if (!moving && blinkT === -1 && !expr && blush === 0) surf.pause();
+    if (!moving && blinkT === -1 && !expr && !pending) surf.pause();
   }
 
   function scheduleBlink() {
     clearTimeout(blinkTimer);
-    if (dead || reduced()) return;
+    if (dead || reduced() || !R.blink) return;
+    const [a, b] = R.blink;
     blinkTimer = setTimeout(() => {
       if (dead) return;
-      if (!expr && blinkT === -1) { blinkT = 0; blink2 = Math.random() < 0.2 ? 1 : 0; wakeUp(); }
+      if (!expr && blinkT === -1) { blinkS = R.blinkS || 0.16; blinkT = 0; blink2 = Math.random() < 0.2 ? 1 : 0; wakeUp(); }
       scheduleBlink();
-    }, 2200 + Math.random() * 3800);
+    }, a + Math.random() * (b - a));
   }
 
-  /* ── the speech bubble ── */
-  function placeBubble() {
-    const sc = (cols * cellW()) / SRC.w, scy = (rows * cellH()) / SRC.h;
-    bubble.style.right = `${Math.round(window.innerWidth - (left + (196 - SRC.x) * sc))}px`;
-    bubble.style.top = `${Math.round(top + (396 - SRC.y) * scy - 22)}px`;
+  /* ── the mood ── */
+  function stopMoodTimers() {
+    clearInterval(beatTimer); clearInterval(codeTimer); clearTimeout(readTimer); clearTimeout(nodTimer); clearTimeout(catchTimer);
+    beatTimer = codeTimer = readTimer = nodTimer = catchTimer = 0;
+    nodAnim?.cancel(); nodAnim = null;
   }
-  function say(text, ms = 1500) {
-    if (dead || away) return;
-    bubble.textContent = text;
-    bubble.classList.add('on');
-    // pop it from its tail (no class toggling, so no forced layout mid-frame)
-    if (!reduced()) bubble.animate?.([{ scale: 0.55, opacity: 0 }, { scale: 1.08, opacity: 1, offset: 0.55 }, { scale: 1, opacity: 1 }], { duration: 440, easing: 'cubic-bezier(.3, 1.2, .5, 1)' });
-    clearTimeout(sayT);
-    sayT = setTimeout(() => bubble.classList.remove('on'), ms);
+  function setRest(name) {
+    pending = null;
+    moodName = name;
+    R = REST[name] || REST.online;
+    wrap.classList.toggle('off', !!R.shut);
+    stopMoodTimers();
+    lastKey.fill('');
+    if (!reduced()) {
+      if (R.marks) beatTimer = setInterval(() => { markI++; wakeUp(); }, name === 'listening' ? 640 : 520);
+      if (R.code) codeTimer = setInterval(() => { codeY += 2; wakeUp(); }, 1100);
+      if (R.work === 'read') read();
+      if (R.nod) nodLater();
+    }
+    if (R.work === 'screen') { work.tx = name === 'dnd' ? -0.18 : -0.3; work.ty = 0.32; }
+    scheduleBlink();
+    wakeUp();
+  }
+  /* coding: his eyes go along a line, a few words at a time, then back for the next one */
+  function read() {
+    readTimer = setTimeout(() => {
+      if (dead) return;
+      work.n++;
+      if (work.tx > 0.32 || Math.random() < 0.12) { work.tx = -0.62 + Math.random() * 0.1; work.ty = 0.22 + ((work.n * 0.07) % 0.3); }
+      else work.tx += 0.13 + Math.random() * 0.1;
+      wakeUp();
+      read();
+    }, 230 + Math.random() * 260);
+  }
+  /* idle: every so often his head drops, and he catches it */
+  function nodLater() {
+    nodTimer = setTimeout(() => {
+      if (dead || moodName !== 'idle' || bobbing) return;
+      nodAnim = canvas.animate?.([
+        { rotate: '0deg', translate: '0 0', easing: 'cubic-bezier(.5, 0, .9, .6)' },
+        { rotate: '3.4deg', translate: '0 7px', offset: 0.78, easing: 'cubic-bezier(.2, 1.4, .5, 1)' },
+        { rotate: '-0.6deg', translate: '0 -2px', offset: 0.88 },
+        { rotate: '0deg', translate: '0 0' },
+      ], { duration: 2300 }) || null;
+      // the catch: his eyes fly open as his head comes back up
+      clearTimeout(catchTimer);
+      catchTimer = setTimeout(() => { if (!dead && moodName === 'idle') setExpr('wide', 260); }, 1800);
+      nodLater();
+    }, 7000 + Math.random() * 6000);
   }
 
   function setExpr(k, ms, which = 'both') {
@@ -519,7 +614,7 @@ export function createFace(room, { onPoke } = {}) {
     wakeUp();
   }
 
-  /* ── pokes ── */
+  /* ── pokes: something physical, never a word ── */
   function poke(ev) {
     if (!ready) return;
     const r = canvas.getBoundingClientRect();
@@ -530,33 +625,33 @@ export function createFace(room, { onPoke } = {}) {
     fx.burst(ev.clientX, ev.clientY, { n: 5, chars: '·*+', color: 'ink', speed: 110 });
     kick(wrap, { s: 0.92, x: (Math.random() - 0.5) * 6 });
     onPoke?.();
-    if (pokes.length >= 6) { pokes = []; setExpr('dizzy', 1500); say('ok ok, i’m awake'); return; }
-    if (LENS.some((L) => inLens(L, ix, iy, -10))) { setExpr('squint', 750); say(Math.random() < 0.5 ? 'my glasses!' : 'hey, glasses'); return; }
+    if (pokes.length >= 6) { pokes = []; setExpr('dizzy', 1500); return; }
+    // asleep or away: one eye opens to see who it is, and shuts again
+    if (R.shut) { setExpr('peek', 900, ev.clientX < r.left + r.width / 2 ? 0 : 1); return; }
+    if (moodName === 'idle') { setExpr('wide', 650); return; }
+    if (LENS.some((L) => inLens(L, ix, iy, -10))) { setExpr('squint', 750); return; }
     if (ix > 255 && ix < 302 && iy > 332 && iy < 390) {
       // the nose: he looks at it, cross-eyed
-      look(ev.clientX, ev.clientY, true);
+      look(ev.clientX, ev.clientY, 'ptr', true);
       holdLook = clock + 1;
-      say('boop');
       return;
     }
-    if (ix > 240 && ix < 352 && iy > 388 && iy < 442) { setExpr('happy', 900); say('ahh'); return; }
+    if (ix > 240 && ix < 352 && iy > 388 && iy < 442) { setExpr('wide', 500); kick(wrap, { s: 1.05, y: -6 }); return; }
     const c = Math.floor((ix - SRC.x) * kx), rr = Math.floor((iy - SRC.y) * ky);
     if (iy < 250 || kind?.[rr * cols + c] === MASS) {
+      // the hair: his eyes go up to see what you did to it
       eye[0].ty = eye[1].ty = -1; holdLook = clock + 0.8; wakeUp();
-      say(Math.random() < 0.5 ? 'careful, the hair' : 'that took all morning');
       return;
     }
-    const line = LINES[pokeN++ % LINES.length];
-    if (line === 'that tickles') { blushT = 1.3; setExpr('happy', 800); }
-    else if (line === 'again!') setExpr('happy', 700, 1);
-    else if (line === 'oi') setExpr('squint', 600);
-    say(line);
+    if (moodName === 'dnd' || moodName === 'coding') { setExpr('squint', 600); return; }
+    if (blinkT === -1) { blinkS = 0.14; blinkT = 0; blink2 = 1; }
     wakeUp();
   }
 
   /* ── where he looks ── */
-  function look(x, y, force = false) {
+  function look(x, y, from = 'ptr', force = false) {
     if (!ready || (!force && clock < holdLook)) return;
+    if (R.work && from === 'pet') return; // busy: the pet can do what it likes
     const sc = (cols * cellW()) / SRC.w, scy = (rows * cellH()) / SRC.h;
     let moved = 0;
     for (let k = 0; k < 2; k++) {
@@ -567,32 +662,37 @@ export function createFace(room, { onPoke } = {}) {
       moved += Math.abs(tx - eye[k].tx) + Math.abs(ty - eye[k].ty);
       eye[k].tx = tx; eye[k].ty = ty;
     }
+    // busy, he still glances up at you when you move (or at the ball, when you play)
+    if (R.work && (from === 'ptr' || from === 'ball') && moved > 0.02) glanceUntil = clock + (from === 'ball' ? 0.6 : 1.3);
     // a wandering pet nudges the target a hair every frame: only wake for a real change
     if (moved > 0.01) wakeUp();
   }
 
-  function react(k, text) {
+  function react(k) {
     if (!ready) return;
     if (k === 'cheer') { setExpr('happy', 900); kick(wrap, { s: 1.07, y: -8 }); }
     else if (k === 'star') { setExpr('star', 1100); kick(wrap, { s: 1.1, y: -10 }); }
     else if (k === 'wince') { setExpr('squint', 1300); kick(wrap, { s: 0.93, y: 5 }); }
     else if (k === 'ko') { setExpr('ko', 1000); kick(wrap, { s: 0.88, x: (Math.random() < 0.5 ? -1 : 1) * 14 }); }
-    else if (k === 'love') { setExpr('love', 1300); blushT = 1.2; }
     else if (k === 'wide') setExpr('wide', 900);
-    else if (k === 'wink') setExpr('happy', 600, 1);
-    if (text) say(text);
+  }
+
+  /* the mood from his presence: { status: online | idle | dnd | offline, act: coding | playing |
+   * watching | null, music: bool }. It changes behind a blink; music makes his head bob. */
+  function mood(m = {}) {
+    const name = restName({ status: m.status || 'online', act: m.act || null, music: !!m.music });
+    const bob = !!m.music && m.status !== 'offline' && !reduced();
+    if (bob !== bobbing) { bobbing = bob; canvas.classList.toggle('bob', bob); if (bob) { nodAnim?.cancel(); nodAnim = null; } }
+    if (name === moodName && !pending) return;
+    if (!ready || reduced() || R.shut || REST[name].shut) { setRest(name); return; }
+    pending = name;
+    if (blinkT === -1) { blinkS = 0.2; blinkT = 0; blink2 = 0; }
+    wakeUp();
   }
 
   /* ── wiring ── */
   const onDown = (ev) => { if (ev.button) return; poke(ev); };
-  const onEnter = (ev) => {
-    if (greeted || ev.pointerType !== 'mouse' || !ready) return;
-    greeted = true;
-    clearTimeout(greetT);
-    greetT = setTimeout(() => { if (!dead) { react('wide'); say('oh, hi'); } }, 120);
-  };
   wrap.addEventListener('pointerdown', onDown);
-  wrap.addEventListener('pointerenter', onEnter);
   const onTheme = () => { if (ready) paintBase(); };
   window.addEventListener('themechange', onTheme);
   let rt = 0;
@@ -620,33 +720,35 @@ export function createFace(room, { onPoke } = {}) {
         paintBase();
         ready = true;
         wrap.classList.add('on');
-        scheduleBlink();
+        setRest(pending || moodName);
       });
     }, { timeout: 1500 });
-  }).catch(() => { if (!dead) { wrap.remove(); bubble.remove(); } });
+  }).catch(() => { if (!dead) wrap.remove(); });
 
   return {
     el: wrap,
     get ready() { return ready; },
+    get mood() { return moodName; },
     look,
     react,
-    say,
+    mood,
     /* the round part of him, for things that bounce off it (client px) */
     collider() {
       if (!ready || away) return null;
       const sc = (cols * cellW()) / SRC.w, scy = (rows * cellH()) / SRC.h;
       return { x: left + (HEAD.x - SRC.x) * sc, y: top + (HEAD.y - SRC.y) * scy, r: HEAD.r * sc };
     },
+    box() { return away ? null : { left, top, width: cols * cellW(), height: rows * cellH() }; },
     destroy() {
       dead = true;
       surf.remove();
-      clearTimeout(blinkTimer); clearTimeout(sayT); clearTimeout(rt); clearTimeout(greetT);
+      stopMoodTimers();
+      clearTimeout(blinkTimer); clearTimeout(rt);
       if (idleH) cancelIdle(idleH);
       window.removeEventListener('themechange', onTheme);
       window.removeEventListener('resize', onResize);
       wrap.removeEventListener('pointerdown', onDown);
-      wrap.removeEventListener('pointerenter', onEnter);
-      wrap.remove(); bubble.remove();
+      wrap.remove();
     },
   };
 }

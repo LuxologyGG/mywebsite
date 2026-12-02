@@ -1,15 +1,16 @@
 /*
  * home/keepy.js: keepy-uppy, with whatever is on the field today as the ball.
  *
- * Click the pet and it floats up to the middle while the start card is up.
- * Then gravity comes on: tap it to bump it back up (it goes sideways by where
- * you hit it, off-centre taps spin it), the walls and the ceiling bounce, the
- * floor ends the round. Score is bumps. Quick bumps in a row build a streak
- * (a rising note each time), and gravity grows a little with every bump, so
- * the rhythm keeps getting faster. Every bump throws glyphs, ripples the
- * field and kicks the score. Esc or the x puts the pet back to wandering.
+ * Click the pet and you are playing: that click knocks it up into the air
+ * (sideways by where you hit it) and gravity is on. Tap it to bump it back up
+ * (off-centre taps spin it), the walls and the ceiling bounce, the floor ends
+ * the round. Score is bumps. Quick bumps in a row build a streak (a rising
+ * note each time), and gravity grows a little with every bump, so the rhythm
+ * keeps getting faster. Every bump throws glyphs, ripples the field and kicks
+ * the score. When it lands it lies there flattened under the result: a tap
+ * goes again from the floor, or the result fades and the pet wanders off.
  *
- * The chrome (start card, 3-2-1, HUD, pause, game over, best) is play/shell.js.
+ * The chrome (HUD, the hint, pause, the result, best) is play/shell.js.
  */
 
 import { gameShell } from '../../play/shell.js';
@@ -45,43 +46,16 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
   });
 
   // reduced motion: the stage draws only on demand, so the game draws it while the ball moves (the
-  // 3-2-1, the round, and a moment after a card comes up while it settles), then rests
+  // round, and a moment after it lands while it settles), then rests
   let drawnState = '', settleUntil = 0;
   const drive = addSurface(arena, () => {
     const s = game.state;
     if (s === 'idle') return;
     const t = performance.now();
     if (s !== drawnState) { drawnState = s; settleUntil = t + 1200; }
-    if (s === 'count' || s === 'play' || t < settleUntil) stage.redraw();
+    if (s === 'play' || t < settleUntil) stage.redraw();
   }, { fps: 60 });
   drive.pause();
-
-  /* the card is up: wait just under it, bobbing. The 3-2-1: float up to where the round starts */
-  let cardAt = null, cardState = '';
-  const serve = {
-    step(b, dt, t, st) {
-      const A = scene.arena();
-      if (game.state !== cardState) {
-        cardState = game.state;
-        const card = arena.querySelector('.gs-card');
-        const r = cardState === 'card' && card ? card.getBoundingClientRect() : null;
-        cardAt = r && r.height ? r : null;
-      }
-      const tx = (A.left + A.right) / 2;
-      let ty = A.top + (A.bottom - A.top) * (scene.small ? 0.2 : 0.24);
-      if (cardAt) ty = cardAt.bottom + b.rT + 26 + b.rT < A.bottom - 8 ? cardAt.bottom + b.rT + 26 : Math.max(A.top + b.rT, cardAt.top - b.rT - 20);
-      ty += reduced() ? 0 : Math.sin(t * 2.3) * 7;
-      const k = reduced() ? 60 : 34, c = reduced() ? 15 : 8.5;
-      b.vx += ((tx - b.x) * k - b.vx * c) * dt;
-      b.vy += ((ty - b.y) * k - b.vy * c) * dt;
-      b.x += b.vx * dt; b.y += b.vy * dt;
-      b.spin = 0;
-      b.rot = mix(b.rot - Math.round(b.rot / (Math.PI * 2)) * Math.PI * 2, 0, 1 - Math.exp(-dt * 5));
-      if (game.state === 'idle') scene.setController(null);
-      emit('ball', b);
-      st.wake();
-    },
-  };
 
   /* the round itself */
   const play = {
@@ -100,7 +74,8 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
       if (b.x > A.right - r) { b.x = A.right - r; if (b.vx > 0) wall(b, -1, 0, b.vx, A.right - 2, b.y); b.vx = -Math.abs(b.vx); }
       if (b.y < A.top + r) { b.y = A.top + r; if (b.vy < 0) { wall(b, 0, 1, -b.vy, b.x, A.top + 2); b.vy = Math.abs(b.vy) * 0.55; } }
       bonk(b);
-      if (b.y > A.bottom - r) { lose(b, A); return; }
+      // the floor wins (by the ball's game size; a round that starts down there gets a moment to leave it)
+      if (clock > 0.2 && b.y > A.bottom - Math.min(b.r, b.rT) * 0.86) { lose(b, A); return; }
       // the floor glows as it gets close
       danger = mix(danger, b.vy > 0 ? clamp(1 - (A.bottom - r - b.y) / ((A.bottom - A.top) * 0.45), 0, 1) : 0, 1 - Math.exp(-dt * 10));
       floor(st, A, 0.18 + danger * 0.7);
@@ -113,7 +88,7 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     },
   };
 
-  /* it landed: lie there, squashed, until "again" or "done" */
+  /* it landed: lie there, squashed, under the result (a tap there goes again, from the floor) */
   const flat = {
     step(b, dt, t, st) {
       const A = scene.arena();
@@ -122,7 +97,6 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
       b.y = mix(b.y, A.bottom - b.r * 0.62, 1 - Math.exp(-dt * 14));
       b.spin = 0;
       floor(st, A, 0.5);
-      if (game.state === 'count' || game.state === 'card') { scene.squash(0); scene.setController(serve); }
       emit('ball', b);
     },
   };
@@ -189,7 +163,7 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     if (streak >= 2) game.say(`streak x${streak}`);
     sfx.play('bounce', { pitch: 1 + Math.min(12, streak - 1) * 0.075, gain: 0.9 });
     if (streak >= 3) sfx.play('coin', { pitch: 1 + Math.min(8, streak - 3) * 0.06, gain: 0.5 });
-    fx.burst(e.clientX, e.clientY, { n: streak >= 3 ? 11 : 7, chars: streak >= 3 ? '✦*+♥' : '*+·', speed: 170 + Math.min(10, streak) * 12 });
+    fx.burst(e.clientX, e.clientY, { n: streak >= 3 ? 11 : 7, chars: streak >= 3 ? '✦*+×' : '*+·', speed: 170 + Math.min(10, streak) * 12 });
     scene.ripple(b.x, b.y + b.r * 0.5, 1.9 + Math.min(1.1, streak * 0.15), 2 + Math.min(0.6, streak * 0.1));
     emit('bump', { bumps, streak });
   }
@@ -213,6 +187,8 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     }, reduced() ? 250 : 700);
   }
 
+  /* a round: the poke that started it (or the tap on the result, from the floor) knocks it up */
+  let serveAt = null;
   function start() {
     const b = scene.body;
     const A = scene.arena();
@@ -220,8 +196,20 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     g0 = 1.75 * (A.bottom - A.top);
     g = g0;
     scene.squash(0);
-    b.vy = -260; b.vx = (Math.random() - 0.5) * 180; b.spin = (Math.random() - 0.5) * 2;
     scene.setController(play);
+    const onFloor = b.y > A.bottom - b.r * 1.6;
+    const vUp = Math.sqrt(2 * g * (A.bottom - A.top) * (onFloor ? 0.42 : 0.3));
+    const at = serveAt;
+    serveAt = null;
+    const side = at ? clamp((b.x - at.x) / b.r, -1, 1) : (Math.random() - 0.5) * 0.5;
+    b.vy = -vUp;
+    b.vx = clamp(side * 420 + (Math.random() - 0.5) * 120, -900, 900);
+    b.spin = side * 7;
+    const hx = at ? at.x : b.x, hy = at ? at.y : b.y + b.r * 0.6;
+    scene.impact(0, -1, 1300, hx, hy, { quiet: true });
+    scene.ripple(b.x, b.y + b.r * 0.5, 1.8, 2);
+    fx.burst(hx, hy, { n: 6, chars: '*+·', speed: 160 });
+    sfx.play('bounce', { pitch: 0.9, gain: 0.8 });
     emit('start');
   }
 
@@ -248,12 +236,13 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
   return {
     game,
     get active() { return game.state !== 'idle'; },
-    open() {
+    /* start at once; e: the poke that started it (its point sets which way it goes) */
+    open(e) {
       if (game.state !== 'idle') return;
-      scene.setController(serve);
-      game.open();
+      serveAt = e && Number.isFinite(e.clientX) ? { x: e.clientX, y: e.clientY } : null;
       document.addEventListener('keydown', onKey);
       if (reduced()) drive.resume();
+      game.open();
       emit('open');
     },
     destroy() {
