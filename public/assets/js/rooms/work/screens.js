@@ -631,20 +631,24 @@ function lens(e, s, b, lit, cB, rB) {
     for (let c = c0; c <= c1; c++) {
       const dx = c + 0.5 - cx, d = Math.sqrt(dx * dx + dy * dy) / R;
       if (d >= 1) continue;
-      const f = k * (1 - d) * (1 - d);
+      const f = k * (1 - d * d) * (1 - d * d);
       const di = r * cols + c, si = r * s.C + c;
       const tc = b.tc[si], g = b.g[si];
+      // a faint dotted rim, so the glow reads as something that follows you
+      const rim = d > 0.84 && ((c + r) & 1) === 0 && k > 0.5;
       if (lit) {
-        const n = Math.round(f * 4);
+        const n = Math.round(f * 5);
         if (tc >= 0) { TC[di] = up(LIT[tc], n); TA[di] = Math.min(7, TA[di] + n); }
-        else if (f > 0.12) { TC[di] = red(0.14 + f * 0.22); TA[di] = Math.max(1, Math.round(f * 5)); }
-        if (g >= 0) { GC[di] = up(LIT[b.gc[si]], n); GA[di] = Math.min(7, b.ga[si] + n); G[di] = g; }
+        else if (f > 0.06) { TC[di] = red(0.18 + f * 0.55); TA[di] = Math.max(1, Math.round(0.6 + f * 6)); }
+        if (g >= 0) { G[di] = g; GC[di] = f > 0.62 ? WHITE : up(LIT[b.gc[si]], n); GA[di] = Math.min(7, b.ga[si] + n); }
+        else if (rim && tc < 0) { G[di] = G_DOT; GC[di] = red(0.75); GA[di] = 3; }
         continue;
       }
-      // standby: inside the circle the picture is lit, its rim stays half lit
-      if (f < 0.05) continue;
+      // standby: inside the circle the picture is lit, its rim stays half lit, and the glass glows a little
+      if (f < 0.04) { if (rim && tc < 0 && g < 0) { G[di] = G_DOT; GC[di] = grey(0.55); GA[di] = 2; } continue; }
       const m = f > 0.22 ? LIT : PEEK;
       if (tc >= 0) { TC[di] = m[tc]; TA[di] = Math.max(TA[di], Math.round(b.ta[si] * Math.min(1, 0.5 + f * 1.4))); }
+      else if (f > 0.08) { TC[di] = grey(0.16 + f * 0.3); TA[di] = Math.max(1, Math.round(0.5 + f * 4.5)); }
       if (g >= 0) { G[di] = g; GC[di] = m[b.gc[si]]; GA[di] = Math.max(GA[di], Math.round(b.ga[si] * Math.min(1, 0.4 + f * 1.6))); }
     }
   }

@@ -21,7 +21,7 @@
  * its own name; tap a screen to play, "manual" opens the manual in place.
  */
 
-import { h, reduced } from '../../core/util.js';
+import { h } from '../../core/util.js';
 import { colors } from '../../theme/palettes.js';
 import { addSurface } from '../../field/loop.js';
 import { fx } from '../../ui/fx.js';
@@ -32,7 +32,7 @@ import { CARDS, metaOf, pad2, cardIndex } from './data.js';
 import { createScreens, IDLE_FPS, prewarm } from './screens.js';
 import { Rail } from './rail.js';
 import { slot, counter } from './type.js';
-import { springBank } from './spring.js';
+import { springBank, reduced } from './spring.js';
 
 const DISPLAY = 120; // CellCanvas: draw every display frame
 let remembered = 0; // the card in focus when you left, for when you come back

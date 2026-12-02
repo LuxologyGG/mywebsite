@@ -215,9 +215,14 @@
 }
 .w-arcade.on { opacity: 1; }
 .w-arcade[hidden] { display: none; }
+/* the stage shakes as a whole; the world glides between its rows; the slider rides on its own */
+.ta-stage { position: absolute; inset: 0; will-change: transform; }
 .ta-world { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
-.ta-world .cells { position: absolute; left: 0; top: 0; }
+.ta-slide { position: absolute; left: 0; top: 0; z-index: 1; will-change: transform; }
+.ta-world .cells, .ta-slide .cells { position: absolute; left: 0; top: 0; }
 .ta-over { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+/* a floor lands: a flash over it, fading on the compositor */
+.ta-flash { position: absolute; left: 0; top: 0; z-index: 1; border-radius: 1px; background: color-mix(in srgb, var(--accent) 30%, #fff); opacity: 0; pointer-events: none; will-change: opacity; }
 .w-arcade .gs { z-index: 6; }
 
 /* ═══════════════ phones: a stack of screens, each with its own name ═══════════════ */

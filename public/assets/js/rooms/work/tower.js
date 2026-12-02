@@ -7,32 +7,40 @@
  * grows back a little. Every floor is a touch faster. Miss the stack and the
  * round is over. Score = floors.
  *
- * The arcade covers the room between the frame and the phone's tab bar. One
- * CellCanvas (stage/cells.js, fps 120 while it is open) draws the sky, the
- * ground and the stack, and rises with the tower (whole rows on the canvas,
- * the leftover part of a row as a translate, so the camera glides). A plain
- * canvas over it draws the moving things, the slider and the debris, from
- * the same glyph atlas at device-pixel positions: they glide too, instead of
- * stepping a cell at a time. The shell (play/shell.js) brings the cards, the
- * 3-2-1, the score, pause and the way out. Closing it puts the shelf back
- * exactly as it was: the arcade never touched it.
+ * The arcade covers the room between the frame and the phone's tab bar, and
+ * is drawn so that a frame of play costs almost nothing:
+ *   - the sliding block is a small CellCanvas of its own (stage/cells.js) that
+ *     runs at fps 120: its frame is the game's clock, and it glides on a
+ *     translate in whole device pixels instead of stepping a cell at a time;
+ *   - the world (sky, ground, stack) is a big CellCanvas that redraws only
+ *     when something in it changes (a floor lands, the camera crosses a row,
+ *     the stars twinkle a few times a second); between rows the camera is a
+ *     translate, so it glides too;
+ *   - sliced-off cells tumble on a plain canvas over both, drawn from the
+ *     same glyph atlas, only while there is something tumbling.
+ * The shell (play/shell.js) brings the cards, the 3-2-1, the score, pause and
+ * the way out. Closing it puts the shelf back exactly as it was: the arcade
+ * never touches it.
  *
  * Reduced motion: the game plays the same; the sky holds still, the camera
- * cuts instead of gliding, and sliced-off pieces fade where they are.
+ * cuts instead of gliding, nothing shakes, sliced-off pieces fade in place.
  */
 
-import { h, reduced } from '../../core/util.js';
+import { h } from '../../core/util.js';
 import { gi, grey, red } from '../../field/engine.js';
 import { gameShell } from '../../play/shell.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
 import { CARDS } from './data.js';
+import { reduced } from './spring.js';
 
 const FH = 3; // rows per floor
 const T0 = 2.3, T_MIN = 1.02, T_STEP = 0.034; // seconds for a full sweep: at the start, at the end, per floor
 const TOL_S = 0.042; // how close (in time) counts as perfect
 const GROW_AT = 3; // perfects in a row before a block grows back
 const FALL_S = 0.8; // a miss falls this long before the card
+const FLASH_S = 0.16; // a landed floor flashes
+const SPARE = 12; // rows of sky drawn above the view, so the camera can rise four floors on a translate alone
 const ON_S = 0.32, OFF_S = 0.2; // the arcade powers on and off like a tube
 
 /* labels: the build's name and year, shorter as the block gets narrower */
@@ -79,39 +87,43 @@ const ENDINGS = [
   [35, 'okay, show-off.'],
 ];
 const ending = (n) => ENDINGS.reduce((a, [k, s]) => (n >= k ? s : a), ENDINGS[0][1]);
+const now = () => performance.now() / 1000;
+const dpx = (v, dpr) => Math.round(v * dpr) / dpr;
 
 /*
  * createTower(view, { cells, onOpen, onClose }): the arcade, built the first time it opens.
  * open({ x, y }) shows the start card (x, y: where the click came from, for a burst).
  */
 export function createTower(view, { cells, onOpen, onClose } = {}) {
-  let arcade = null, world = null, over = null, og = null, game = null, cv = null, ro = null;
-  let dead = false, offTok = 0, opened = 0, inerts = [];
-  let W = 0, H = 0, dpr = 1; // the arcade in CSS px
+  let arcade = null, stageEl = null, world = null, slide = null, over = null, og = null, flashEl = null;
+  let game = null, cvW = null, cvS = null, ro = null;
+  let dead = false, opened = 0, inerts = [];
+  let W = 0, H = 0; // the arcade in CSS px
 
   // ── the world: floors stack upward from the ground (row 0); y grows downward, in rows ──
-  let cols = 0, viewRows = 0, W0 = 0, A = 0, cx0 = 0;
+  let cols = 0, viewRows = 0, W0 = 0, A = 0, cx0 = 0, cellW = 7, cellH = 11, dpr = 1;
   let stack = [], slider = null, parts = [], rings = [];
-  let phase = 'attract', clock = 0, fallAt = 0, streak = 0, missed = 0;
+  let phase = 'attract', clock = 0, fallAt = 0, streak = 0, missed = 0, markF = 0, markAt = -9;
   let camY = 0, shake = 0, shakeV = 0, openAt = -1, offAt = -1;
-  let lastX = 0, lastT = 0; // the slider at the last frame, for drops between frames
-  let lastTr = '';
+  let lastT = 0; // when the slider last moved, for drops between frames
+  let worldKey = '', calm = 0, overDirty = false, tr = { w: '', s: '', g: '', f: '' }, orgY = 0, flashAt = -9, flashFloor = -1, flashAnim = null;
+  let box = { left: 0, top: 0 }; // the arcade on screen (kept by the resize observer, never read mid-game)
 
   const floors = () => stack.length - 1;
-  // the clouds between floor 6 and floor 40 or so (a band is 12 rows of sky)
+  const floorTop = (f) => -(f + 1) * FH; // the top row of floor f (0 is the foundation)
+  const sweep = (f) => Math.max(T_MIN, T0 - T_STEP * f);
+  const speed = (f) => (2 * A) / sweep(f);
+  // the clouds near the view (a band is 12 rows of sky, from about floor 8 to floor 46)
   const cloudsNear = (Y0, R) => {
     const out = [];
     for (let band = Math.max(2, Math.floor(-(Y0 + R) / 12)); band <= Math.min(11, Math.ceil(-Y0 / 12) + 1); band++) out.push(...cloudsIn(band, cols));
     return out;
   };
-  const floorTop = (f) => -(f + 1) * FH; // the top row of floor f (0 is the foundation)
-  const sweep = (f) => Math.max(T_MIN, T0 - T_STEP * f);
-  const speed = (f) => (2 * A) / sweep(f);
 
   function geometry(e) {
     const oldCx = cx0;
-    cols = e.cols;
-    viewRows = H / e.cellH;
+    cols = e.cols; cellW = e.cellW; cellH = e.cellH; dpr = e.dpr;
+    viewRows = H / cellH;
     W0 = Math.max(14, Math.min(42, Math.round(cols * 0.42)));
     A = Math.min(W0 * 1.12, cols / 2 - 2);
     cx0 = Math.floor(cols / 2);
@@ -121,6 +133,10 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       for (const f of stack) f.x += d;
       if (slider) { slider.c += d; slider.tc += d; }
     }
+    // the slider's own canvas: as wide as the widest block can be
+    slide.style.width = `${(W0 + 2) * cellW}px`;
+    slide.style.height = `${FH * cellH}px`;
+    worldKey = '';
   }
 
   function reset() {
@@ -135,7 +151,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     const top = stack[stack.length - 1], f = stack.length;
     const tc = top.x + top.w / 2, dir = f % 2 ? 1 : -1;
     slider = { w: top.w, k: (f - 1) % CARDS.length, c: tc - dir * A, dir, tc, born: clock };
-    lastX = slider.c - slider.w / 2; lastT = performance.now();
+    lastT = performance.now();
   }
 
   function camTarget() {
@@ -172,7 +188,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       rings.push({ x: nx, w: nw, y: fy, t0: clock });
       game.say(streak > 1 ? `perfect x${streak}` : 'perfect!');
       sfx.play('coin', { pitch: 1 + Math.min(10, streak - 1) * 0.06 });
-      if (grow) { setTimeout(() => game?.state === 'play' && game.say('+ wider', { color: 'ink' }), 260); sfx.play('pop', { pitch: 1.4 }); }
+      if (grow) sfx.play('pop', { pitch: 1.4 });
       kickCam(1.6);
     } else {
       const xi = Math.round(x);
@@ -189,18 +205,35 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     const n = floors();
     game.score(n);
     if (n % 10 === 0) milestone(n);
+    land(n);
     spawn();
   }
 
+  /* a landed floor flashes: a CSS flash over it, so the world's canvas does not redraw for it */
+  function land(f) {
+    const fl = stack[f];
+    if (!flashEl || !fl) return;
+    flashAt = clock; flashFloor = f;
+    flashEl.style.width = `${fl.w * cellW}px`;
+    flashEl.style.height = `${FH * cellH}px`;
+    placeFlash();
+    // restarted without a forced reflow (the compositor runs it)
+    flashAnim?.cancel();
+    flashAnim = flashEl.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' });
+  }
+  function placeFlash() {
+    const fl = stack[flashFloor];
+    if (!fl) return;
+    setTr('f', flashEl, `${dpx(fl.x * cellW, dpr)}px ${dpx((floorTop(flashFloor) - camY) * cellH, dpr)}px`);
+  }
+
   /* every ten floors: the height mark lights up and says so */
-  let markF = 0, markAt = -9;
   function milestone(n) {
     markF = n; markAt = clock;
     sfx.play('coin', { pitch: 1.5 });
-    const e = cv?.e;
-    if (!e || !arcade) return;
-    const r = arcade.getBoundingClientRect();
-    const x = r.left + (Math.max(1, cx0 - (W0 >> 1) - 9) + 2) * e.cellW, y = r.top + (floorTop(n) + 1.5 - camTarget()) * e.cellH;
+    if (!arcade) return;
+    const r = box;
+    const x = r.left + (Math.max(1, cx0 - (W0 >> 1) - 9) + 2) * cellW, y = r.top + (floorTop(n) + 1.5 - camTarget()) * cellH;
     fx.pop(x, y - 14, `${n} floors`, { color: 'ink', size: 16, ttl: 1.2 });
   }
 
@@ -212,7 +245,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     kickCam(9);
   }
 
-  /* one cell of a block becomes a tumbling piece: its tile, its glyph, its colours */
+  /* one cell of a block becomes a tumbling piece: its tile, its letter */
   function shatter(c, fy, k, w, x0, side, push) {
     const label = labelFor(k, w), l0 = Math.floor((w - label.length) / 2);
     for (let r = 0; r < FH; r++) {
@@ -230,9 +263,10 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
 
   function kickCam(px) { if (!reduced()) shakeV += px * 22; }
 
-  // ── one frame ──
+  // ── one frame of the game (the slider's canvas runs it) ──
   function advance(dt) {
     clock += dt;
+    const still = reduced();
     const st = game?.state;
     // the countdown starts a new round: a clean tower to look at while it counts
     if (st === 'count' && phase !== 'count') { phase = 'count'; reset(); }
@@ -245,7 +279,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       if (c > hi) { c = 2 * hi - c; slider.dir = -1; } else if (c < lo) { c = 2 * lo - c; slider.dir = 1; }
       slider.c = c;
     }
-    if (slider) { lastX = slider.c - slider.w / 2; lastT = performance.now(); }
+    lastT = performance.now();
     if (phase === 'fall' && clock - fallAt > FALL_S && st === 'play') {
       phase = 'over';
       const n = floors();
@@ -253,40 +287,86 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     }
     // the camera follows the top; a drop gives it a little weight
     const want = camTarget();
-    if (reduced()) camY = want; else camY += (want - camY) * (1 - Math.exp(-dt * 6.5));
+    if (still) camY = want; else camY += (want - camY) * (1 - Math.exp(-dt * 6.5));
+    if (Math.abs(want - camY) < 0.002) camY = want;
     shakeV += (-shake * 420 - shakeV * 18) * dt; shake += shakeV * dt;
     if (Math.abs(shake) < 0.05 && Math.abs(shakeV) < 1) { shake = 0; shakeV = 0; }
     // debris: thrown, spinning, falling (or, with reduced motion, fading where it was cut)
     const g = 58; // rows/s², in cells
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
-      if (clock - p.t0 > (reduced() ? 0.35 : p.ttl)) { parts.splice(i, 1); continue; }
-      if (reduced()) continue;
+      if (clock - p.t0 > (still ? 0.35 : p.ttl)) { parts.splice(i, 1); continue; }
+      if (still) continue;
       p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
       if (p.y - camY > viewRows + 4) parts.splice(i, 1);
     }
     for (let i = rings.length - 1; i >= 0; i--) if (clock - rings[i].t0 > 0.5) rings.splice(i, 1);
   }
 
-  // ── drawing: the sky, the ground, the stack (cells) ──
-  let G = null;
-  const glyphs = () => G || (G = { dot: gi('·'), plus: gi('+'), star: gi('*'), plank: gi('▀'), dirt: gi('.'), comma: gi(','), dash: gi('─'), soft: gi('░'), mid: gi('▒') });
+  /* the game's clock: the slider's canvas calls this every frame */
+  function frame(e, t, dt) {
+    const ew = cvW?.e;
+    if (!ew?.n || !e.n) return;
+    if (ew.cols !== cols || Math.abs(H / ew.cellH - viewRows) > 0.01 || ew.cellW !== cellW) {
+      const first = !cols;
+      geometry(ew);
+      if (first || !stack.length) reset();
+    }
+    advance(Math.min(dt, 0.05));
+    const T = now();
+    const tube = offAt >= 0 ? 'off' : openAt >= 0 && T - openAt < ON_S ? 'on' : '';
+    if (openAt >= 0 && T - openAt >= ON_S) openAt = -1;
 
-  function paintCells(e, t) {
+    // the stage shakes; the world glides on a translate, and is drawn again from a new origin only
+    // when the camera has used up the spare rows above the view
+    const sh = reduced() ? 0 : dpx(shake, dpr);
+    const top = camY;
+    if (orgY > top || orgY + ew.rows < top + viewRows + 1) orgY = Math.floor(top) - SPARE;
+    setTr('g', stageEl, sh ? `0 ${sh}px` : '');
+    const ty = dpx((orgY - top) * cellH, dpr);
+    setTr('w', world, ty ? `0 ${ty}px` : '');
+    if (flashFloor >= 0) { if (clock - flashAt < 0.3) placeFlash(); else flashFloor = -1; }
+
+    // the world redraws only when something in it changed
+    const topF = stack[stack.length - 1];
+    const tw = reduced() || phase === 'play' || phase === 'fall' ? 0 : Math.floor(t * 3);
+    const lit = markF && clock - markAt < 1.4 ? markF : 0;
+    const key = `${orgY}|${stack.length}|${topF?.x},${topF?.w}|${tw}|${lit}|${tube ? Math.floor(T * 120) : ''}`;
+    // (the world's canvas ticks after this one in the same frame: at fps 120 it draws this very state)
+    if (key !== worldKey) { worldKey = key; calm = 0; if (cvW.fps !== 120) cvW.fps = 120; }
+    else if (cvW.fps && ++calm > 1) cvW.fps = 0;
+
+    // the slider: its own small canvas, placed on a translate in whole device pixels
+    const show = slider && (phase === 'play' || phase === 'attract' || phase === 'count') && !tube;
+    // (never display: none: this canvas's frames are the game's clock, and a hidden box stops them)
+    if (show) {
+      const x = dpx((slider.c - slider.w / 2) * cellW, dpr), y = dpx((floorTop(stack.length) - top) * cellH, dpr);
+      setTr('s', slide, `${x}px ${y}px`);
+    }
+    const vis = show ? '' : 'hidden';
+    if (slide.style.visibility !== vis) slide.style.visibility = vis;
+    paintSlide(e);
+    paintOver(ew, top);
+    // fully off: the arcade goes away
+    if (offAt >= 0 && T - offAt >= OFF_S) finishClose();
+  }
+  const setTr = (k, el, v) => { if (tr[k] !== v) { tr[k] = v; el.style.translate = v; } };
+
+  // ── drawing: the sky, the ground, the stack (the world's cells) ──
+  let G = null;
+  const glyphs = () => G || (G = { dot: gi('·'), plus: gi('+'), star: gi('*'), plank: gi('▀'), dirt: gi('.'), comma: gi(','), line: gi('─') });
+
+  function paintWorld(e, t) {
+    if (!cols || e.cols !== cols) return;
     const Gl = glyphs();
     const { cols: C, rows: R } = e;
     const TC = e.tileC, TA = e.tileA, GG = e.glyph, GC = e.glyphC, GA = e.glyphA;
-    const shakeRows = shake / e.cellH;
-    const top = camY - shakeRows;
-    const Y0 = Math.floor(top);
-    // the canvas moves by the part of a row the camera is between, in whole device pixels
-    const frac = Math.round((top - Y0) * e.ch) / e.dpr;
-    const tr = frac ? `0 ${(-frac).toFixed(2)}px` : '';
-    if (tr !== lastTr) { lastTr = tr; world.style.translate = tr; }
+    const Y0 = orgY;
     const still = reduced();
     const light = e.isLight;
+    const tw = still || phase === 'play' || phase === 'fall' ? 0 : Math.floor(t * 3) / 3;
 
-    // the sky: a few stars low down, more the higher you go; clouds between floors 8 and 40
+    // the sky: a few stars low down, more the higher you go; they twinkle a few times a second
     for (let k = 0; k < R; k++) {
       const y = Y0 + k;
       if (y >= -1) break;
@@ -296,10 +376,10 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       for (let c = 0; c < C; c++) {
         const v = hh(c, y);
         if (v >= dens) continue;
-        const tw = still ? 0.6 : 0.45 + 0.4 * Math.sin(t * (0.8 + v * 900) + v * 7000);
+        const a = still ? 0.6 : 0.45 + 0.4 * Math.sin(tw * (0.8 + v * 900) + v * 7000);
         const i = row + c;
         GG[i] = v < dens * 0.08 ? Gl.star : v < dens * 0.3 ? Gl.plus : Gl.dot;
-        GC[i] = grey(0.4 + (v / dens) * 0.3); GA[i] = Math.max(1, Math.round(tw * 6));
+        GC[i] = grey(0.4 + (v / dens) * 0.3); GA[i] = Math.max(1, Math.round(a * 6));
       }
     }
     // clouds: little ASCII ones, pinned to the sky (the camera rising past them is their motion)
@@ -317,14 +397,14 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
         }
       }
     }
-    // height marks every five floors, left of the tower
+    // height marks every five floors, left of the tower; every tenth lights up when you pass it
     const markX = Math.max(1, cx0 - (W0 >> 1) - 9);
     for (let f = 5; ; f += 5) {
       const y = floorTop(f) + 1, k = y - Y0;
       if (k < 0) break;
       if (k >= R) continue;
-      const lit = f === markF && clock - markAt < 1.4;
-      e.text(markX, k, `${String(f).padStart(2, ' ')} ─`, lit ? red(1) : grey(f % 10 ? 0.38 : 0.55), lit || !(f % 10) ? 0.9 : 0.7);
+      const on = f === markF && clock - markAt < 1.4;
+      e.text(markX, k, `${String(f).padStart(2, ' ')} ─`, on ? red(1) : grey(f % 10 ? 0.38 : 0.55), on || !(f % 10) ? 0.9 : 0.7);
     }
     // the ground: a plank the width of the room, a little dirt under it
     for (let k = Math.max(0, -Y0); k < R; k++) {
@@ -341,25 +421,14 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     for (let f = 0; f < n; f++) {
       const fl = stack[f], y0 = floorTop(f);
       if (y0 + FH - 1 < Y0 || y0 > Y0 + R) continue;
-      const depth = topF - f;
-      const hot = clock - fl.t0;
-      block(e, Y0, fl.x, fl.w, y0, fl.k, { depth, flash: hot < 0.16 ? 1 - hot / 0.16 : 0, base: f === 0, light });
+      block(e, Y0, fl.x, fl.w, y0, fl.k, { depth: topF - f, base: f === 0, light });
     }
-    // where the slider would land: the floor under it warms up
-    if (slider && (phase === 'play' || phase === 'attract')) {
-      const top = stack[topF], y = floorTop(topF) - Y0;
-      if (y >= 0 && y < R) {
-        const sx = Math.round(slider.c - slider.w / 2);
-        const a = Math.max(sx, top.x), b = Math.min(sx + slider.w, top.x + top.w);
-        for (let c = Math.max(0, a); c < Math.min(C, b); c++) { const i = y * C + c; if (TA[i]) TC[i] = Math.min(23, TC[i] + 2); }
-      }
-    }
-    // powering on: a line opens across the middle, then the picture comes up from it
-    if (openAt >= 0 || offAt >= 0) tube(e, t);
+    // powering on or off: a line opens across the middle, the picture comes up from it (and back)
+    if (openAt >= 0 || offAt >= 0) tube(e);
   }
 
   /* one floor, in cells: three rows of lit tiles, the name on the middle one */
-  function block(e, Y0, x, w, y0, k, { depth = 0, flash = 0, base = false, light = false }) {
+  function block(e, Y0, x, w, y0, k, { depth = 0, base = false, light = false }) {
     const { cols: C, rows: R } = e;
     const TC = e.tileC, TA = e.tileA, GG = e.glyph, GC = e.glyphC, GA = e.glyphA;
     const fade = Math.min(1, depth / 9);
@@ -371,7 +440,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       const row = kk * C;
       // lit from above: the top row brightest, a darker bottom row reads as the seam between floors
       const tone = (r === 0 ? 0.98 : r === 1 ? 0.84 : 0.6) - fade * 0.3;
-      const tc = base ? grey(r === 2 ? 0.16 : 0.24) : flash > 0.5 ? (light ? red(1) : grey(0.95)) : fade > 0.85 ? grey(0.32 - (r === 2 ? 0.08 : 0)) : red(tone);
+      const tc = base ? grey(r === 2 ? 0.16 : 0.24) : fade > 0.85 ? grey(0.32 - (r === 2 ? 0.08 : 0)) : red(tone);
       const ta = base ? 6 : 7;
       for (let c = 0; c < w; c++) {
         const col = x + c;
@@ -380,81 +449,86 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
         TC[i] = tc; TA[i] = ta;
         if (r === 1) {
           const ch = label[c - l0];
-          if (ch && ch !== ' ') { GG[i] = gi(ch); GC[i] = base ? grey(0.55) : flash > 0.5 && !light ? grey(0.1) : depth > 6 ? grey(light ? 0.15 : 0.7) : ink; GA[i] = depth > 10 ? 5 : 7; }
+          if (ch && ch !== ' ') { GG[i] = gi(ch); GC[i] = base ? grey(0.55) : depth > 6 ? grey(light ? 0.15 : 0.7) : ink; GA[i] = depth > 10 ? 5 : 7; }
         }
       }
     }
   }
 
   /* the arcade switching on (or off): rows outside a growing band are dark, a line runs at its edge */
-  function tube(e, t) {
-    const p = offAt >= 0 ? 1 - Math.min(1, (performance.now() / 1000 - offAt) / OFF_S) : Math.min(1, (performance.now() / 1000 - openAt) / ON_S);
-    if (p >= 1 && offAt < 0) { openAt = -1; return; }
+  function tube(e) {
+    const T = now();
+    const p = offAt >= 0 ? 1 - Math.min(1, (T - offAt) / OFF_S) : Math.min(1, (T - openAt) / ON_S);
+    if (p >= 1) return;
     const { cols: C, rows: R } = e;
-    const mid = R / 2, half = p < 0.35 ? 0 : (R / 2 + 1) * (1 - Math.pow(1 - (p - 0.35) / 0.65, 3));
+    const off = Math.round(camY - orgY), Rv = Math.min(R - off, Math.ceil(viewRows) + 1);
+    const mid = off + Rv / 2;
     const lineW = p < 0.35 ? Math.round((C / 2) * (1 - Math.pow(1 - p / 0.35, 3))) : C;
-    const TC = e.tileC, TA = e.tileA, GG = e.glyph, GC = e.glyphC, GA = e.glyphA;
+    const halfV = p < 0.35 ? 0 : (Rv / 2 + 1) * (1 - Math.pow(1 - (p - 0.35) / 0.65, 3));
+    const TC = e.tileC, TA = e.tileA, GG = e.glyph, GC = e.glyphC, GA = e.glyphA, line = glyphs().line;
     for (let k = 0; k < R; k++) {
       const d = Math.abs(k + 0.5 - mid);
       const row = k * C;
-      if (d <= half - 0.5) continue;
-      const edge = d <= half + 0.8;
+      if (d <= halfV - 0.5) continue;
+      const edge = d <= halfV + 0.8;
       for (let c = 0; c < C; c++) {
         const i = row + c;
-        if (edge && Math.abs(c + 0.5 - C / 2) <= lineW) { TC[i] = red(1); TA[i] = 7; GG[i] = gi('─'); GC[i] = grey(1); GA[i] = 7; }
+        if (edge && Math.abs(c + 0.5 - C / 2) <= lineW) { TC[i] = red(1); TA[i] = 7; GG[i] = line; GC[i] = grey(1); GA[i] = 7; }
         else { TA[i] = 0; GA[i] = 0; GG[i] = -1; }
       }
     }
   }
 
-  // ── drawing: the slider, the debris and the perfect rings (pixels, over the cells) ──
-  function paintOver(e, t) {
-    if (!og) return;
-    const at = e.atlas(), pal = at.pal, cw = e.cw, ch = e.ch;
-    const gap = Math.max(1, Math.round(e.dpr * 0.75));
-    const px = (cx) => Math.round(cx * cw), py = (cy) => Math.round((cy - camY) * ch + shake * e.dpr);
-    og.setTransform(1, 0, 0, 1, 0, 0);
-    og.clearRect(0, 0, og.canvas.width, og.canvas.height);
-    if (openAt >= 0 && performance.now() / 1000 - openAt < ON_S * 0.8) return;
-    if (offAt >= 0) return;
-    const light = e.isLight, ink = light ? grey(0.02) : grey(1);
-
-    // the slider: the brightest block on the screen
-    if (slider && phase !== 'over' && phase !== 'fall') {
-      const x = slider.c - slider.w / 2, y = floorTop(stack.length);
-      const label = labelFor(slider.k, slider.w), l0 = Math.floor((slider.w - label.length) / 2);
-      const X = px(x);
-      for (let r = 0; r < FH; r++) {
-        const Y = py(y + r);
-        og.globalAlpha = 1;
-        og.fillStyle = pal[red(r === 0 ? 1 : r === 1 ? 0.92 : 0.7)];
-        // one rect per row: the cells' gutters drawn as gaps between them
-        for (let c = 0; c < slider.w; c++) og.fillRect(X + c * cw, Y, cw - gap, ch - gap);
-        if (r === 1) for (let c = 0; c < slider.w; c++) {
-          const s = label[c - l0];
-          if (s && s !== ' ') og.drawImage(at.canvas, gi(s) * cw, ink * ch, cw, ch, X + c * cw, Y, cw, ch);
-        }
+  /* the slider's own little canvas: the brightest block on the screen */
+  function paintSlide(e) {
+    if (!slider) return;
+    const label = labelFor(slider.k, slider.w), l0 = Math.floor((slider.w - label.length) / 2);
+    const ink = e.isLight ? grey(0.02) : grey(1);
+    for (let r = 0; r < FH && r < e.rows; r++) {
+      const tc = red(r === 0 ? 1 : r === 1 ? 0.92 : 0.7), row = r * e.cols;
+      for (let c = 0; c < slider.w && c < e.cols; c++) {
+        const i = row + c;
+        e.tileC[i] = tc; e.tileA[i] = 7;
+        if (r === 1) { const s = label[c - l0]; if (s && s !== ' ') { e.glyph[i] = gi(s); e.glyphC[i] = ink; e.glyphA[i] = 7; } }
       }
     }
+  }
+
+  // ── drawing: debris and the perfect rings (pixels, over the cells, only while there are some) ──
+  function paintOver(e, top) {
+    if (!og) return;
+    const T = now();
+    const busy = (parts.length || rings.length) && offAt < 0 && !(openAt >= 0 && T - openAt < ON_S);
+    if (!busy) {
+      if (overDirty) { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, over.width, over.height); overDirty = false; }
+      return;
+    }
+    overDirty = true;
+    const at = e.atlas(), pal = at.pal, cw = e.cw, ch = e.ch;
+    const gap = Math.max(1, Math.round(e.dpr * 0.75));
+    const px = (cx) => Math.round(cx * cw), py = (cy) => Math.round((cy - top) * ch);
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.clearRect(0, 0, over.width, over.height);
+    const ink = e.isLight ? grey(0.02) : grey(1);
+    const still = reduced();
 
     // debris: each cut cell tumbles away on its own
-    const still = reduced();
     for (const p of parts) {
       const age = clock - p.t0;
       const life = still ? 0.35 : p.ttl;
       const a = Math.max(0, Math.min(1, (life - age) / (still ? 0.35 : 0.5)));
       if (a <= 0) continue;
       og.globalAlpha = a;
-      const X = p.x * cw, Y = (p.y - camY) * ch + shake * e.dpr;
-      const tile = pal[red(p.r === 0 ? 0.95 : p.r === 1 ? 0.82 : 0.6)];
+      const X = p.x * cw, Y = (p.y - top) * ch;
+      og.fillStyle = pal[red(p.r === 0 ? 0.95 : p.r === 1 ? 0.82 : 0.6)];
       if (!p.a || still) {
-        og.fillStyle = tile;
-        og.fillRect(Math.round(X - cw / 2), Math.round(Y - ch / 2), cw - gap, ch - gap);
-        if (p.g >= 0) og.drawImage(at.canvas, p.g * cw, ink * ch, cw, ch, Math.round(X - cw / 2), Math.round(Y - ch / 2), cw, ch);
+        const x0 = Math.round(X - cw / 2), y0 = Math.round(Y - ch / 2);
+        og.fillRect(x0, y0, cw - gap, ch - gap);
+        if (p.g >= 0) og.drawImage(at.canvas, p.g * cw, ink * ch, cw, ch, x0, y0, cw, ch);
         continue;
       }
-      og.setTransform(Math.cos(p.a), Math.sin(p.a), -Math.sin(p.a), Math.cos(p.a), X, Y);
-      og.fillStyle = tile;
+      const cs = Math.cos(p.a), sn = Math.sin(p.a);
+      og.setTransform(cs, sn, -sn, cs, X, Y);
       og.fillRect(-cw / 2, -ch / 2, cw - gap, ch - gap);
       if (p.g >= 0) og.drawImage(at.canvas, p.g * cw, ink * ch, cw, ch, -cw / 2, -ch / 2, cw, ch);
       og.setTransform(1, 0, 0, 1, 0, 0);
@@ -462,14 +536,13 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
 
     // a perfect: its outline rings outward in little crosses
     if (rings.length && !still) {
-      const plus = gi('+'), dot = gi('·');
+      const plus = gi('+'), dot = gi('·'), col = red(1);
       for (const rg of rings) {
         const p = (clock - rg.t0) / 0.5;
         if (p < 0 || p >= 1) continue;
         og.globalAlpha = 1 - p;
         const grow = 1 + p * 3.2; // cells outward
         const x0 = rg.x - grow, x1 = rg.x + rg.w + grow - 1, y0 = rg.y - grow * 0.6, y1 = rg.y + FH - 1 + grow * 0.6;
-        const col = red(1);
         const dotAt = (cx, cy, k) => og.drawImage(at.canvas, (k % 2 ? dot : plus) * cw, col * ch, cw, ch, px(cx), py(cy), cw, ch);
         for (let c = Math.ceil(x0), k = 0; c <= x1; c += 2, k++) { dotAt(c, y0, k); dotAt(c, y1, k); }
         for (let r = Math.ceil(y0) + 1, k = 0; r < y1; r++, k++) { dotAt(x0, r, k); dotAt(x1, r, k); }
@@ -478,27 +551,15 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     og.globalAlpha = 1;
   }
 
-  // ── the canvas: one frame ──
-  function draw(e, t, dt) {
-    if (!e.n) return;
-    if (e.cols !== cols || Math.abs(H / e.cellH - viewRows) > 0.01) {
-      const first = !cols;
-      geometry(e);
-      if (first || !stack.length) reset();
-    }
-    advance(Math.min(dt, 0.05));
-    paintCells(e, t);
-    paintOver(e, t);
-    // fully off: the arcade goes away
-    if (offAt >= 0 && performance.now() / 1000 - offAt >= OFF_S) finishClose();
-  }
-
   // ── the DOM: built once, the first time the arcade opens ──
   function build() {
     world = h('div', { class: 'ta-world' });
+    slide = h('div', { class: 'ta-slide', style: `width:${44 * 7}px;height:${FH * 11}px;visibility:hidden` });
     over = h('canvas', { class: 'ta-over', 'aria-hidden': 'true' });
     og = over.getContext('2d');
-    arcade = h('div', { class: 'w-arcade', hidden: true, role: 'region', 'aria-label': 'Tower, a stacking game' }, world, over);
+    flashEl = h('i', { class: 'ta-flash', 'aria-hidden': 'true' });
+    stageEl = h('div', { class: 'ta-stage' }, world, flashEl, slide, over);
+    arcade = h('div', { class: 'w-arcade', hidden: true, role: 'region', 'aria-label': 'Tower, a stacking game' }, stageEl);
     view.append(arcade);
     game = gameShell(arcade, {
       id: 'tower',
@@ -507,7 +568,6 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       unit: 'floors',
       onStart() { /* the countdown already reset the tower (see advance) */ },
       onStop() { powerOff(); },
-      onPause() {},
       onResume() { lastT = performance.now(); },
     });
     // a tap anywhere drops (but not on the x)
@@ -519,17 +579,26 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     ro.observe(arcade);
   }
   const stop = (ev) => ev.preventDefault();
+  // nothing scrolls the page behind while the arcade is up, wherever the wheel or the finger is
+  const hold = (ev) => { if (game && game.state !== 'idle' && !ev.target.closest?.('[data-cmdk]')) ev.preventDefault(); };
+  const holdOn = (on) => {
+    const f = on ? 'addEventListener' : 'removeEventListener';
+    window[f]('wheel', hold, { passive: false, capture: true });
+    window[f]('touchmove', hold, { passive: false, capture: true });
+  };
 
   function size() {
     if (!arcade || arcade.hidden) return;
     const r = arcade.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
-    over.width = Math.round(W * dpr); over.height = Math.round(H * dpr);
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height; box = { left: r.left, top: r.top };
+    over.width = Math.round(W * d); over.height = Math.round(H * d);
     over.style.width = `${W}px`; over.style.height = `${H}px`;
-    // the cell canvas is a row taller than the arcade, so the camera can glide between rows
-    world.style.height = `${H + 12}px`;
+    overDirty = false;
+    // the world canvas holds the view, a row to glide into, and the spare rows of sky above it
+    world.style.height = `${H + (SPARE + 2) * 11.5}px`;
+    worldKey = '';
   }
 
   function onDown(ev) {
@@ -552,20 +621,24 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
 
   function powerOff() {
     document.removeEventListener('keydown', onKey, true);
+    holdOn(false);
     // the room comes back to life under the arcade before it fades
     for (const [el, was] of inerts) el.inert = was;
     inerts = [];
-    if (dead || !cv) { finishClose(); return; }
-    offAt = reduced() ? performance.now() / 1000 - OFF_S : performance.now() / 1000;
+    if (dead || !cvS || reduced()) { finishClose(); return; }
+    offAt = now();
     arcade.classList.remove('on');
-    cv.fps = 120;
   }
   function finishClose() {
     offAt = -1; openAt = -1;
-    cv?.destroy(); cv = null;
+    cvS?.destroy(); cvS = null;
+    cvW?.destroy(); cvW = null;
     if (arcade) { arcade.hidden = true; arcade.classList.remove('on'); }
-    if (world) { world.style.translate = ''; lastTr = ''; }
-    parts = []; rings = [];
+    if (slide) slide.style.visibility = 'hidden';
+    for (const [k, el] of [['g', stageEl], ['w', world], ['s', slide], ['f', flashEl]]) if (el) { el.style.translate = ''; tr[k] = ''; }
+    flashAnim?.cancel(); flashAnim = null; flashFloor = -1;
+    if (og) { og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, over.width, over.height); }
+    parts = []; rings = []; overDirty = false;
     if (opened) { opened = 0; onClose?.(); }
   }
 
@@ -575,8 +648,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       if (dead) return;
       if (game && game.state !== 'idle') return;
       if (!arcade) build();
-      if (cv) finishClose(); // still powering off from last time
-      offTok++;
+      if (cvW || cvS) finishClose(); // still powering off from last time
       arcade.hidden = false;
       size();
       // the rest of the room sits still (and out of reach) under the arcade
@@ -584,20 +656,24 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       for (const [el] of inerts) el.inert = true;
       opened = 1;
       onOpen?.();
-      cols = 0; phase = 'attract'; clock = 0; stack = []; slider = null;
-      openAt = reduced() ? -1 : performance.now() / 1000;
-      cv = cells(world, { cellW: 7, cellH: 11, fps: 120, draw, className: 'ta-cells' });
+      cols = 0; phase = 'attract'; clock = 0; stack = []; slider = null; worldKey = '';
+      openAt = reduced() ? -1 : now();
+      // the slider first: its frames run the game, so they come before the world's in every frame
+      cvS = cells(slide, { cellW: 7, cellH: 11, fps: 120, draw: frame, className: 'ta-cells' });
+      cvW = cells(world, { cellW: 7, cellH: 11, fps: 120, draw: (e, t) => paintWorld(e, t), className: 'ta-cells' });
       document.addEventListener('keydown', onKey, true);
+      holdOn(true);
       requestAnimationFrame(() => arcade?.classList.add('on'));
       game.open();
+      if (from && !reduced()) fx.burst(from.x, from.y, { n: 14, chars: '▀▄█+*', speed: 260, size: 12 });
       // QA only: a test that sets window.__towerBot = true before opening can watch the round
       if (window.__towerBot === true || window.__towerBot?.state) window.__towerBot = { state: () => ({ phase, floors: floors(), x: slider ? sliderX() : null, w: slider?.w ?? 0, top: { ...stack[stack.length - 1] }, v: speed(floors()), streak, cam: camY, parts: parts.length }) };
-      if (from && !reduced()) fx.burst(from.x, from.y, { n: 14, chars: '▀▄█+*', speed: 260, size: 12 });
     },
     close() { game?.close(); },
     destroy() {
       dead = true;
       document.removeEventListener('keydown', onKey, true);
+      holdOn(false);
       try { game?.destroy(); } catch (e) { console.error(e); }
       finishClose();
       ro?.disconnect(); ro = null;

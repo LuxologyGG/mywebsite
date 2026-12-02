@@ -207,6 +207,9 @@ export function createFigure(entries) {
   }
 
   return {
+    /* draw entry k's pose ahead of time (idle time): it uses e's buffers, which every frame rebuilds */
+    prepare(e, k) { if (e.n) pose(e, k); },
+    has(e, k) { return `${e.cols}x${e.rows}` === sizeKey && poses.has(entries[k].id); },
     /* show entry a turning into entry b, t of the way (0..1) */
     set(a, b, t) { from = a; to = b; q = t; },
     get state() { return { from, to, q }; },

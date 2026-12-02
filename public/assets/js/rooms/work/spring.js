@@ -15,7 +15,10 @@
  */
 
 import { addSurface } from '../../field/loop.js';
-import { reduced } from '../../core/util.js';
+
+/* reduced motion, as core/util.js decides it, but cheap enough for every frame: one live query */
+const RM = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const reduced = () => !!RM?.matches || document.documentElement.dataset.motion === 'off';
 
 const dpx = (v) => { const d = Math.min(window.devicePixelRatio || 1, 2); return Math.round(v * d) / d; };
 

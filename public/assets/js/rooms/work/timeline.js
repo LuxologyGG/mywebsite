@@ -16,13 +16,14 @@
  * the source of truth stays on Google Drive.
  */
 
-import { h, reduced } from '../../core/util.js';
+import { h } from '../../core/util.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
 import { ENTRIES, SKILLS, LANGUAGES, CERTS } from '../../content/resume.js';
 import { RESUME } from '../../content/site.js';
 import { createFigure } from './figure.js';
-import { bag } from './shelf.js';
+import { reduced } from './spring.js';
+import { bag, afterCarry } from './shelf.js';
 
 export const LANES = ['research', 'clinical', 'building', 'teaching', 'school', 'honors'];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -102,6 +103,22 @@ export function mountTimeline(sec, ctx) {
     if (cv && cv.fps !== want) cv.fps = want;
   };
   cv = ctx.cells(canvasBox, { cellW: 7, cellH: 11, fps: 0, draw });
+
+  // every entry's pose, drawn ahead in idle time (one per slice, once the room has settled), so a
+  // scroll never waits for a specimen to be drawn for the first time
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 40));
+  const unidle = (id) => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
+  let warmId = 0;
+  const warm = () => {
+    warmId = 0;
+    const e = cv?.e;
+    if (!e?.n) return;
+    const k = list.findIndex((en, i) => !figure.has(e, i));
+    if (k < 0) return;
+    figure.prepare(e, k);
+    warmId = idle(warm);
+  };
+  const unwait = afterCarry(() => { warmId = idle(warm); });
 
   // ── the reading line decides which entry is active ──
   let active = -1, shown = -1, settleT = 0, swapT = 0, raf = 0;
@@ -214,6 +231,7 @@ export function mountTimeline(sec, ctx) {
     },
     destroy() {
       L.clear();
+      unwait(); unidle(warmId);
       cancelAnimationFrame(raf);
       clearTimeout(settleT); clearTimeout(swapT);
       cv.destroy();
