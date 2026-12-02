@@ -31,9 +31,14 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
     return { path: p, url: `${p}${search}${hash ? `#${hash}` : ''}` };
   };
   /* after a room mounts: the part of it a #hash names, if it has one */
+  // a part named by a link that a room may not draw (yet): land on the part that holds it
+  const PART_OF = { sign: 'guestbook' };
   const target = (view, hash) => {
-    if (!hash || hash.length < 2) return null;
-    try { return view.querySelector(`#${CSS.escape(decodeURIComponent(hash.slice(1)))}`); } catch { return null; }
+    if (!view || !hash || hash.length < 2) return null;
+    try {
+      const id = decodeURIComponent(hash.slice(1));
+      return view.querySelector(`#${CSS.escape(id)}`) || (PART_OF[id] ? view.querySelector(`#${PART_OF[id]}`) : null);
+    } catch { return null; }
   };
 
   function show(room, { push = true, force = false, url = room.path } = {}) {

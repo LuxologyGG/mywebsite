@@ -19,7 +19,7 @@ import { reduced } from '../core/util.js';
 
 const FONT = '"Departure Mono", ui-monospace, Menlo, monospace';
 const BURST = '*+·×✦';
-const CONFETTI = '*✦+×◆●▲■♥';
+const CONFETTI = '*✦+×◆●▲■';
 let canvas = null, g = null, surf = null, dpr = 1, W = 0, H = 0, live = false;
 const parts = [];
 const rings = [];

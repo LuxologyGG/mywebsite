@@ -21,7 +21,8 @@ export async function presence() {
     else if (st === 'offline' && p.lastActivity) { line = `last seen in ${p.lastActivity.title || p.lastActivity.name}`; sub = ''; }
     else if (st === 'offline') line = 'away from the keyboard';
     const music = spot ? { title: spot.details, artist: spot.state, art: spot.assets?.largeImage, start: spot.timestamps?.start, end: spot.timestamps?.end, live: true } : null;
-    return { status: st, label: STATUS[st] || st, line, sub, pfp: p.pfp, since: p.lastActivityTime || null, music };
+    const activity = act ? { name: act.name, type: act.type, details: act.details, state: act.state } : null;
+    return { status: st, label: STATUS[st] || st, line, sub, pfp: p.pfp, since: p.lastActivityTime || null, music, activity };
   } catch { return null; }
 }
 
