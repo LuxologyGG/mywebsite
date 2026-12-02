@@ -26,11 +26,12 @@ check('a ticket from the future or past its time is refused', !plausible('keepy'
 // names
 check('a plain name is fine (and trimmed)', checkName('  maya ').ok && checkName('  maya ').name === 'maya');
 check('no name', checkName('').error === 'a name, please' && checkName('   ').error === 'a name, please' && checkName(42).error === 'a name, please');
-check(`more than ${BOARD_NAME_MAX} characters`, !checkName('x'.repeat(BOARD_NAME_MAX + 1)).ok && checkName('x'.repeat(BOARD_NAME_MAX)).ok);
-check('links are refused', checkName('go to evil.com').error === 'no links please' && checkName('https://x.co').error === 'no links please');
-check('profanity is refused', checkName('fuck you').error === 'keep it clean' && checkName('sh1t').error === 'keep it clean');
+check(`more than ${BOARD_NAME_MAX} characters`, checkName('abcdefghijklmnopq').error === `${BOARD_NAME_MAX} characters at most` && checkName('abcdefghijklmnop').ok);
+check('links are refused', checkName('go to evil.com').error === 'no links in the name' && checkName('https://x.co').error === 'no links in the name');
+check('profanity is refused', checkName('fuck you').error === 'keep the name clean' && checkName('sh1t').error === 'keep the name clean');
+check('mashing, zalgo and reserved names are refused', !checkName('x'.repeat(12)).ok && !checkName('h\u0336\u0337\u0338\u0339\u033ai\u0336\u0337\u0338\u0339').ok && checkName('admin').error === 'that name is taken');
 check('everyday words are fine', ['Dickinson', 'cocktail', 'Scunthorpe', 'assassin'].every((n) => checkName(n).ok));
-check('emoji count as one character each', checkName('🔥'.repeat(BOARD_NAME_MAX)).ok);
+check('emoji count as one character each', checkName('🔥🧠🩸✨☕🫀🔥🧠🩸✨☕🫀🔥🧠🩸✨').ok);
 check('presentable on read', presentableName('maya') && !presentableName('fuck') && !presentableName('') && !presentableName(null));
 
 // who makes the board

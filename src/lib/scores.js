@@ -16,7 +16,7 @@
  * they last left.
  */
 
-import { cleanText, charLength, containsLink } from "./guestbook.js";
+import { cleanText, charLength, containsLink, validateName } from "./guestbook.js";
 import { isCleanText } from "./profanity.js";
 
 export const BOARD_SIZE = 10; // rows a board shows
@@ -52,16 +52,18 @@ export function plausible(game, score, startedAt, now) {
   return took >= GAMES[game].minMs(score);
 }
 
-/** A name for a board: the guestbook's rules, a little shorter. */
+/** A name for a board: the guestbook's name rules (clean, no links, no mashing or zalgo, not a
+ * reserved name), a little shorter, and never empty. */
 export function checkName(input) {
-  const name = cleanText(typeof input === "string" ? input : "");
-  if (!name) return { ok: false, status: 400, error: "a name, please" };
-  if (charLength(name) > BOARD_NAME_MAX) {
+  const raw = cleanText(typeof input === "string" ? input : "");
+  if (!raw) return { ok: false, status: 400, error: "a name, please" };
+  const v = validateName(raw, { fallback: "" });
+  if (!v.ok) return { ok: false, status: v.status || 400, error: v.error };
+  if (!v.name) return { ok: false, status: 400, error: "a name, please" };
+  if (charLength(v.name) > BOARD_NAME_MAX) {
     return { ok: false, status: 400, error: `${BOARD_NAME_MAX} characters at most` };
   }
-  if (containsLink(name)) return { ok: false, status: 400, error: "no links please" };
-  if (!isCleanText(name)) return { ok: false, status: 400, error: "keep it clean" };
-  return { ok: true, name };
+  return { ok: true, name: v.name };
 }
 
 /** Re-screened on read, so a tightened rule also hides names already on a board. */

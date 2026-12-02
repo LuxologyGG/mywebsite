@@ -381,7 +381,7 @@ clock += 5e3;
 j = await (await postScore({ game: 'keepy', ticket: tk.ticket, score: 5, name: 'maya r' })).json();
 const mine = j.top.find((r) => r.you);
 check('a lower score keeps your best and takes the new name', j.top.length === 2 && mine.score === 12 && mine.name === 'maya r');
-for (const [name, err, label] of [['fuck off', 'keep it clean', 'a profane name'], ['see evil.com', 'no links please', 'a link'], ['', 'a name, please', 'no name'], ['x'.repeat(17), '16 characters at most', 'a long name']]) {
+for (const [name, err, label] of [['fuck off', 'keep the name clean', 'a profane name'], ['see evil.com', 'no links in the name', 'a link'], ['', 'a name, please', 'no name'], ['abcdefghijklmnopq', '16 characters at most', 'a long name']]) {
   tk = await startRound('keepy');
   clock += 5e3;
   res = await postScore({ game: 'keepy', ticket: tk.ticket, score: 13, name });

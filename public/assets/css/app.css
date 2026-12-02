@@ -122,10 +122,6 @@ html.scrolled .frame { background: var(--glass-2); -webkit-backdrop-filter: var(
 .icon-btn.sound.on { color: var(--accent); }
 
 /* a "play" chip rooms pin next to an ASCII piece that is also a game */
-.play-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); animation: chip-wiggle 3.4s ease-in-out infinite; cursor: pointer; }
-.play-chip::before { content: '▶'; font-size: 9px; }
-@media (pointer: coarse) { .play-chip { height: 44px; padding: 0 16px; } }
-@keyframes chip-wiggle { 0%, 80%, 100% { rotate: 0deg; } 84% { rotate: -7deg; } 88% { rotate: 6deg; } 92% { rotate: -3deg; } 96% { rotate: 1deg; } }
 
 /* the arcade frame (play/shell.js) */
 .gs { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
@@ -137,12 +133,14 @@ html.scrolled .frame { background: var(--glass-2); -webkit-backdrop-filter: var(
 .gs[data-state='over'] { padding: 64px 12px 12px; }
 .gs-hud { position: absolute; left: 14px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; pointer-events: none; }
 .gs[data-state='play'] .gs-hud, .gs[data-state='pause'] .gs-hud, .gs[data-state='over'] .gs-hud { opacity: 1; visibility: visible; }
-.gs-x { pointer-events: auto; width: 44px; height: 44px; background: var(--glass-2); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-edge); }
+/* in a game the glass is a tint, never a blur: blurring a canvas the game redraws every frame drops frames */
+.gs-x { pointer-events: auto; width: 44px; height: 44px; background: linear-gradient(180deg, var(--glass-hi), transparent 50%), color-mix(in srgb, var(--bg-2) 90%, transparent); border: 1px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-edge); }
 .gs-sc { display: flex; align-items: baseline; gap: 12px; }
 .gs-n { display: inline-block; font: 400 44px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 0 70%; }
 .gs-b { font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 /* the result: the score, a line, your best; it goes by itself */
 .gs-res { display: none; justify-items: center; gap: 6px; max-width: min(380px, calc(100% - 32px)); padding: 20px 28px 18px; text-align: center; border-radius: var(--r-l); }
+.gs-res.glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, var(--glass-hi), transparent 50%), color-mix(in srgb, var(--bg-2) 92%, transparent); }
 .gs[data-state='over'] .gs-res { display: grid; }
 .gs-res.gs-in { animation: gs-in .55s var(--spring); }
 @keyframes gs-in { from { opacity: 0; scale: .86; translate: 0 12px; } }
@@ -177,12 +175,12 @@ html.scrolled .frame { background: var(--glass-2); -webkit-backdrop-filter: var(
 @media (pointer: coarse) { .gs-sign-in { height: 40px; font-size: 16px; } }
 
 /* how to play, for a moment as a round starts */
-.gs-how { position: absolute; left: 50%; bottom: 14%; margin: 0; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 999px; translate: -50% 8px; opacity: 0; font: 400 12px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-2); text-align: center; background: var(--glass-2); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); transition: opacity .3s var(--ease), translate .45s var(--spring); pointer-events: none; }
+.gs-how { position: absolute; left: 50%; bottom: 14%; margin: 0; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 999px; translate: -50% 8px; opacity: 0; font: 400 12px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-2); text-align: center; background: linear-gradient(180deg, var(--glass-hi), transparent 50%), color-mix(in srgb, var(--bg-2) 90%, transparent); border: 1px solid var(--glass-line); transition: opacity .3s var(--ease), translate .45s var(--spring); pointer-events: none; }
 .gs-how.on { opacity: 1; translate: -50% 0; }
 .gs-count { font: 400 22px/1 var(--mono); color: var(--ink-2); pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rm:hover, .play-chip { animation: none; }
+  .rm:hover { animation: none; }
   .gs-res.gs-in { animation-duration: .01s; }
   .gs-how { transition: opacity .2s; }
 }
