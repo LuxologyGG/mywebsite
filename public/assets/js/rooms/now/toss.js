@@ -163,27 +163,29 @@ export function createToss({ box, map, target, onOpen, onClose }) {
   }
 
   function land() {
+    // layout is read before anything is written this frame, so nothing forces a second layout
+    const rc = box.getBoundingClientRect();
     const { x1: x, y1: y } = S.fly;
     const at = map.toLatLng(x, y);
     const d = at ? km(at, S.tg.at) : 9999;
     const pts = pointsFor(d);
     const c = Math.floor(x / S.cw), r = Math.floor(y / S.ch);
+    const cx = rc.left + x, cy = rc.top + y;
     S.pins.push({ x, y, c, r, at, km: d, pts, t: S.g });
     S.n++; S.total += pts;
-    S.phase = 'land'; S.pt = S.g; mark('land');
-    game.score(S.total);
-    map.ripple(c, r, { speed: 0.8, max: 26 });
-    const rc = box.getBoundingClientRect();
-    const cx = rc.left + x, cy = rc.top + y;
-    fx.burst(cx, cy, { n: 9, chars: '·*+', speed: 160, color: 'accent' });
-    fx.pop(cx, cy - 22, `+${pts}`, { size: 18 });
-    sfx.play('thud', { pitch: 1.1 });
+    S.phase = 'land'; S.pt = S.g;
     if (d < 100) {
       S.bulls++;
-      game.say('bullseye!');
+      game.say('bullseye!'); // (reads the same rect, still clean)
       fx.confetti(cx, cy);
       sfx.play('coin');
     }
+    game.score(S.total);
+    mark('land');
+    map.ripple(c, r, { speed: 0.9, max: 15 });
+    fx.burst(cx, cy, { n: 9, chars: '·*+', speed: 160, color: 'accent' });
+    fx.pop(cx, cy - 22, `+${pts}`, { size: 18 });
+    sfx.play('thud', { pitch: 1.1 });
     hudT.textContent = `${kmText(d)} off`;
   }
 
@@ -345,11 +347,13 @@ export function createToss({ box, map, target, onOpen, onClose }) {
     map.fps = 0;
     setHot(false); delete box.dataset.phase;
     if (dead) return;
+    // (no new round can start until the map is back)
+    busy = true;
     swap(() => {
       map.setOverlay(null);
       map.setView(prev);
       box.classList.remove('playing');
-    });
+    }, () => { busy = false; });
     onClose?.();
   }
 
