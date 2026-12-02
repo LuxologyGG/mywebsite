@@ -1,37 +1,71 @@
-/* home: one subject loose on the field, the name in the corner. */
+/* home: a room of toys. The pet on the field, Camron in glyphs, a name you can knock about. */
 
 .v-home { height: 100svh; min-height: 0; padding: 0; overflow: hidden; }
-.h-room { position: absolute; inset: 0; }
+/* pinch-zoom stays; one-finger drags belong to the pet (the room does not scroll) */
+.h-room { position: absolute; inset: 0; touch-action: pinch-zoom; -webkit-tap-highlight-color: transparent; }
+html.stage-hot .h-room { cursor: grab; }
+.h-room.grabbing, html.stage-hot .h-room.grabbing { cursor: grabbing; }
+.h-room.on-name { cursor: pointer; }
+.h-room.playing { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
-/* the name inverts wherever the subject passes behind it */
+/* ── the name: it inverts wherever the pet passes behind it; its letters move on their own ── */
 .h-left { position: absolute; left: var(--gutter); bottom: 7vh; display: grid; gap: 26px; max-width: min(1100px, 76vw); pointer-events: none; }
 .h-name { margin: 0; font: 400 clamp(92px, 14.6vw, 250px)/.8 var(--display-35); letter-spacing: -.012em; color: #fff; mix-blend-mode: difference; }
-.h-name span { display: block; }
-.h-name span + span { margin-left: .42em; }
+.h-w { display: block; white-space: nowrap; }
+.h-w + .h-w { margin-left: .42em; }
+.h-l { display: inline-block; transform-origin: 50% 86%; }
 .h-name.g100 { font-family: 'Redaction 100', var(--display-35); }
 .h-name.g50 { font-family: 'Redaction 50', var(--display-35); }
-.h-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; pointer-events: auto; }
+.h-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; pointer-events: auto; transition: opacity .3s var(--ease); }
 .h-line { margin: 0; font: 400 17px/1.4 var(--sans); color: var(--ink-2); text-shadow: 0 0 6px var(--bg), 0 0 22px var(--bg); }
-.h-links { display: flex; gap: 6px; }
-.h-links a { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); font: 500 14px/1 var(--sans); color: var(--ink); transition: border-color .12s, background-color .12s, color .12s; }
-.h-links a:hover { border-color: var(--line-3); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); }
-.h-links a.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.h-links a.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
 
-/* what is on the field today */
-.h-fig { position: absolute; right: var(--gutter); bottom: 7vh; display: grid; justify-items: end; gap: 6px; text-align: right; }
+/* ── three ways in: pills that lean toward you, squish, and have a little glyph that does something ── */
+.h-links { display: flex; gap: 6px; }
+.h-links a { display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px 0 15px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); font: 500 14px/1 var(--sans); color: var(--ink); transition: border-color .15s, background-color .15s, color .15s, box-shadow .3s var(--ease); }
+.h-links a:hover { border-color: var(--line-3); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--ink) 60%, transparent); }
+.h-links a.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.h-links a.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--accent) 85%, transparent); }
+.h-ic { display: inline-grid; place-items: center; overflow: hidden; height: 14px; font: 400 11px/14px var(--mono); }
+.h-ic i { grid-area: 1 / 1; font-style: normal; transition: translate .34s var(--ease-out), opacity .18s; }
+.h-ic.slide i + i { translate: -130% 0; opacity: 0; }
+.h-links a:hover .h-ic.slide i:first-child { translate: 130% 0; opacity: 0; }
+.h-ic.hop i + i { translate: -120% 120%; opacity: 0; }
+.h-links a:hover .h-ic.hop i:first-child { translate: 120% -120%; opacity: 0; }
+.h-links a:hover .h-ic i + i { translate: 0 0; opacity: 1; transition-delay: .07s; }
+.h-ic.wave { display: inline-flex; overflow: visible; }
+.h-ic.wave b { display: inline-block; font-weight: 400; transform-origin: 20% 85%; }
+.h-links a:hover .h-ic.wave b { animation: h-wave .8s ease-in-out infinite; }
+@keyframes h-wave { 0%, 100% { rotate: 0deg; } 30% { rotate: -32deg; } 70% { rotate: 14deg; } }
+
+/* ── what is on the field today ── */
+.h-fig { position: absolute; right: var(--gutter); bottom: 7vh; display: grid; justify-items: end; gap: 6px; text-align: right; transition: opacity .3s var(--ease); }
 .h-fig .kicker { margin: 0; text-shadow: 0 0 6px var(--bg), 0 0 18px var(--bg); }
 .h-spec { margin: 0; font: italic 400 28px/1.1 var(--display); color: var(--ink); text-shadow: 0 0 8px var(--bg), 0 0 24px var(--bg); }
 .h-read { height: 36px; padding: 0 2px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); transition: color .12s; }
-.h-read::after { content: ' ↗'; }
+.h-read::after { content: ' ↗'; display: inline-block; transition: translate .3s var(--ease-out); }
 .h-read:hover { color: var(--ink); }
+.h-read:hover::after { translate: 2px -2px; }
 
-/* a small tag that rides with the subject while you are on it */
-.h-tag { position: fixed; left: 0; top: 0; z-index: 4; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--bg); font: 400 11px/1 var(--mono); color: var(--ink); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
-.h-tag.on { opacity: 1; }
+/* ── the chip that tags along with the pet ── */
+.h-chipw { position: absolute; left: 0; top: 0; z-index: 4; will-change: transform; transition: opacity .25s var(--ease); }
+.h-chip.hot, .h-chip:hover { animation-duration: .9s; }
+.h-chip:hover { box-shadow: 0 10px 26px -8px var(--accent); }
+.h-room.playing .h-sub, .h-room.playing .h-fig, .h-room.playing .h-chipw { opacity: 0; pointer-events: none; }
 
-/* the story */
-.h-story { position: fixed; right: var(--gutter); top: calc(var(--frame-h) + 20px); z-index: 5; width: min(430px, 36vw); max-height: calc(100svh - var(--frame-h) - 40px); overflow: auto; padding: 26px 26px 22px; display: grid; gap: 12px; }
+/* ── the game's space: under the frame, above the phone bar ── */
+.h-arena { position: absolute; left: 0; right: 0; top: calc(var(--frame-h) + env(safe-area-inset-top)); bottom: var(--bar-h); z-index: 6; pointer-events: none; }
+
+/* ── Camron, in glyphs: prints in a row at a time, then he is a toy ── */
+.h-face { position: absolute; z-index: 2; cursor: pointer; opacity: 0; touch-action: manipulation; }
+.h-face.on { opacity: 1; animation: h-print .8s steps(14, end) backwards; }
+.h-face-cv { display: block; }
+@keyframes h-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.h-say { position: absolute; z-index: 3; margin: 0; padding: 8px 15px 10px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: var(--shadow); font: italic 400 22px/1 var(--display); color: var(--ink); white-space: nowrap; pointer-events: none; opacity: 0; scale: .6; transform-origin: 100% 70%; transition: opacity .2s, scale .2s; }
+.h-say::after { content: ''; position: absolute; right: -7px; top: 58%; width: 12px; height: 12px; background: var(--bg-2); border: solid var(--line-2); border-width: 0 1px 1px 0; rotate: -45deg; translate: 0 -50%; }
+.h-say.on { opacity: 1; scale: 1; transition: opacity .12s; }
+
+/* ── the story ── */
+.h-story { position: fixed; right: var(--gutter); top: calc(var(--frame-h) + 20px); z-index: 5; width: min(430px, 36vw); max-height: calc(100svh - var(--frame-h) - 40px); overflow: auto; padding: 26px 26px 22px; display: grid; gap: 12px; touch-action: pan-y; }
 .h-story[hidden] { display: none; }
 .h-story .kicker { margin: 0; padding-right: 40px; }
 .h-story-t { margin: 0; font: 400 40px/1 var(--display); color: var(--ink); }
@@ -39,10 +73,17 @@
 .h-story-l { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 0; font: 400 15px var(--sans); }
 .h-x { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; }
 
+@media (prefers-reduced-motion: reduce) {
+  .h-face.on { animation: none; }
+  .h-say, .h-say.on { scale: 1; transition: opacity .15s; }
+  .h-links a:hover .h-ic.wave b { animation: none; }
+  .h-ic i { transition: opacity .15s; }
+}
+
 @media (max-width: 760px) {
   .h-left { top: calc(var(--frame-h) + env(safe-area-inset-top) + 3vh); bottom: auto; right: var(--gutter); max-width: none; gap: 16px; }
   .h-name { font-size: 21vw; line-height: .82; }
-  .h-name span + span { margin-left: .3em; }
+  .h-w + .h-w { margin-left: .3em; }
   .h-sub { gap: 12px; }
   .h-line { font-size: 15px; }
   .h-links a { height: 44px; padding: 0 16px; }
@@ -50,4 +91,8 @@
   .h-spec { font-size: 24px; }
   .h-read { height: 44px; }
   .h-story { left: 10px; right: 10px; top: auto; bottom: calc(var(--bar-h) + 8px); width: auto; max-height: 62svh; }
+  .h-say { font-size: 18px; }
+  /* the score sits where the name is: the name steps back while you play */
+  .h-name { transition: opacity .3s var(--ease); }
+  .h-room.playing .h-name { opacity: .28; }
 }
