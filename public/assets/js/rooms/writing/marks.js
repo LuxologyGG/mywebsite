@@ -133,6 +133,11 @@ export const MARKS = {
   asterism: String.raw`
        *
      *   *`,
+  // the room's game, parked: a paper dart from the side (the plane plane.js flies)
+  plane: String.raw`
+|${'`'}-._
+>====>
+|_.-'`,
 };
 
 const RULES = [

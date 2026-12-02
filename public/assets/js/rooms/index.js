@@ -2,15 +2,14 @@
  * writing holds the papers (was /research), now holds the guestbook (was /guestbook). */
 import home from './home.js';
 import work from './work.js';
-import research from './research.js';
 import writing from './writing.js';
 import now from './now.js';
-import { compose, ORDER } from './shared.js';
+import { ORDER } from './shared.js';
 
 const meta = (id) => ORDER.find((r) => r.id === id);
 export const ROOMS = [
   { ...home, ...meta('home') },
   { ...work, ...meta('work') },
-  { ...compose(writing, [{ room: research, id: 'papers', label: 'Papers' }]), ...meta('writing') },
+  { ...writing, ...meta('writing') },
   { ...now, ...meta('now') },
 ];
