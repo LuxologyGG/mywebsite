@@ -30,7 +30,7 @@ const MOSAIC = new Uint8Array(16);
 export const RAMP = ' .·:-=+*#%@';
 const STROKE_ASCII = ['-', '\\', '|', '/'];
 const STROKE_BOX = ['─', '╲', '│', '╱'];
-const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶♥φ';
+const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶♥φ■□▪▫';
 
 export const THEMES = {
   dark: { mode: 'dark', bg: '#060606', lit: '#141412', fg: '#f2f0e9', red: '#ff4b36', grid: 0.075, shadow: '#000000' },
@@ -102,7 +102,7 @@ function getAtlas(cw, ch, theme, fontFamily) {
   // size that lands on whole pixels and draw from integer positions so it stays crisp
   const pixel = /Departure/.test(fontFamily);
   if (pixel) {
-    const px = Math.min(ch, Math.floor(cw / 0.6364));
+    const px = Math.min(ch, Math.round((cw * 11) / 7)); // 14 px cell -> 22 px type at 2x, exactly
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     g.font = `${px}px ${fontFamily}`;
     const ox = Math.round((cw - px * 0.6364) / 2), base = Math.round(ch * 0.82);
