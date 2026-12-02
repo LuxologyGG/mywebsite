@@ -289,6 +289,9 @@ html[data-theme='light'] .v-now {
 .gb-map .play-key { right: 12px; bottom: 12px; }
 /* while it plays, the map is the game's: the guestbook's labels step aside */
 .gb-map.playing { cursor: crosshair; touch-action: none; }
+/* the result (with the shell's leaderboard) can be taller than the map, a phone's 40vh most of all: it
+   floats over the page, centred on the map, instead of being cut off at the map's edge */
+.gb-map.playing { overflow: visible; }
 .gb-land-cv { transition: opacity .3s; }
 .gb-map.playing .gb-land-cv { opacity: .62; }
 .gb-map.playing .gb-tip, .gb-map.playing .gb-place { opacity: 0; pointer-events: none; }
