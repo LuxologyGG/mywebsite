@@ -1,9 +1,11 @@
 /*
  * work/rail.js: how the shelf moves. A position in px along the rail and a
  * velocity. Wheel and drag feed it; it coasts with friction (v *= 0.92 per
- * 60 Hz frame), then a spring settles it on a card. The card it settles on is
- * chosen from where the coast would come to rest, and a deliberate nudge (a
- * single wheel notch, a short drag) always moves at least one card.
+ * 60 Hz frame), then a spring settles it on a card, a little past and back,
+ * so a step lands with a bounce. The card it settles on is chosen from where
+ * the coast would come to rest, and a deliberate nudge (a single wheel notch,
+ * a short drag) always moves at least one card. Pushing past either end
+ * bonks: the shelf gives a little and springs back.
  *
  * Time is in seconds and every rate is frame-rate independent, so a 120 Hz
  * screen moves exactly like a 60 Hz one.
@@ -14,7 +16,7 @@ const COAST_PROJECT = FRICTION / (1 - FRICTION) / 60; // distance left to coast 
 const WHEEL_GAIN = 0.08 * 60; // px/s added per px of wheel: tracks a trackpad about 1:1
 const WHEEL_IDLE = 0.14; // s without wheel events = the gesture ended
 const SETTLE_SPEED = 260; // px/s: below this the spring takes over
-const W = 13, Z = 0.88; // spring: angular frequency, damping ratio
+const W = 12.5, Z = 0.68; // spring: angular frequency, damping ratio (under 1: it overshoots a touch)
 
 export class Rail {
   constructor() {
@@ -57,6 +59,13 @@ export class Rail {
   }
 
   clampI(i) { return Math.max(0, Math.min(this.snaps.length - 1, i)); }
+
+  /* there is no card that way: lean into it and spring back */
+  bonk(dir) {
+    if (this.mode === 'drag') return;
+    this.mode = 'settle';
+    this.vel += dir * 900;
+  }
 
   begin() { this.from = this.nearest(this.pos); this.fromPos = this.pos; }
 

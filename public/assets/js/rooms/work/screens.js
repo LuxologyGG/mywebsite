@@ -1,12 +1,12 @@
 /*
  * work/screens.js: the shelf's screens. Every build gets a small display made
- * of character cells, all drawn on the one CellCanvas that spans the rail.
+ * of character cells, each on its own CellCanvas inside its card, so a screen
+ * can lean, squish and hop as one object while the shelf slides under it.
  *
  * Each screen keeps its picture in its own buffer (tile colour, glyph,
  * alphas: the engine's own cell format), built once in an idle callback.
  * Only the focused screen is re-sampled, at 12 fps; the rest are still frames
- * copied into the canvas at their current place. So moving the rail costs a
- * copy, not a redraw of seven specimens.
+ * that redraw only when something happens to them.
  *
  * A screen is an LED panel: every cell a dim square with a gutter (that
  * panel is a static CSS layer under the canvas, see work.css; the canvas only
@@ -14,6 +14,11 @@
  * in grey at about a third of the light. Focusing one powers it on like a
  * tube: a bright line opens across the middle (180 ms), then the rows come up
  * top to bottom once.
+ *
+ * Toys: under the pointer a lit screen glows like a finger on an LCD, and a
+ * screen in standby lights up in a circle, like a flashlight on a dark
+ * window. A poke sends a ripple through the cells and makes the specimen
+ * jump (the terminal types faster, the cube bursts, the eye blinks).
  */
 
 import { AsciiCanvas, M, gi, grey, red } from '../../field/engine.js';
@@ -27,6 +32,8 @@ import { STATS, pad2 } from './data.js';
 export const IDLE_FPS = 12;
 const LINE_S = 0.18; // the line opens
 const ROW_S = 0.0085; // then each row comes up
+const LENS_R = 8; // the glow under the pointer, in cells across
+const RIP_LIFE = 0.72, RIP_MAX = 46; // a poke's ring: seconds, cells
 
 const lv = (a) => Math.max(0, Math.min(7, Math.round(a * 7))); // alpha 0..1 -> the engine's 8 levels
 
@@ -49,6 +56,9 @@ const DIM_A = Uint8Array.from({ length: 8 }, (_, a) => Math.round(a * 0.86));
 const LUM = Float32Array.from({ length: 24 }, (_, c) => lum(c));
 const LINE_TILE = red(1), WHITE = grey(1), GLOW = red(0.7);
 const G_LINE = gi('─'), G_DOT = gi('·');
+const RING = ['·', '+', '*', '+', '·'].map(gi);
+/* n steps brighter, staying in its family (greys toward ink, accents toward full) */
+const up = (c, n) => (c < 16 ? Math.min(15, c + n) : Math.min(23, c + n));
 
 /* A screen's picture, in the engine's cell format. */
 class Buf {
@@ -87,7 +97,7 @@ function ledText(str) {
 class Screen {
   constructor(card, idx) {
     this.card = card; this.idx = idx;
-    this.C = 0; this.R = 0; this.col = 0; this.row = 0;
+    this.C = 0; this.R = 0;
     this.buf = null; this.base = null;
     this.ready = false; this.dirty = true; this.stale = false;
     this.lit = false; this.on0 = -1; this.peek = false;
@@ -95,6 +105,7 @@ class Screen {
     this.acc = 0; this.t = 0;
     this.spec = null;
     this.fresh = false; this.queued = 0; // a picture sampled in idle time, waiting to be shown
+    this.lens = 0; this.lensT = 0; this.lp = null; this.rips = []; this.boost = 0;
   }
 
   size(C, R) {
@@ -112,6 +123,9 @@ class Screen {
     if (right) b.text(C - 5 - right.length, r, right, grey(0.42), 5);
     b.put(C - 3, r, -1, 0, gi('●'), red(1), 7);
   }
+
+  /* a poke: the specimen reacts its own way (subclasses add to this) */
+  poked() { this.boost = 1.2; }
 }
 
 /* Homa: the bird from homa.bio, rasterised into the panel, and its numbers as LED type. */
@@ -180,6 +194,8 @@ class HomaScreen extends Screen {
 
   paint() {} // the bird and the numbers never change; compose() adds the eye
 
+  poked() { super.poked(); this.lid = 0.22; } // a poke makes it blink
+
   tick(dt, still) {
     // an occasional blink; the pupil leans toward the pointer
     if (!this.eye) return;
@@ -189,8 +205,9 @@ class HomaScreen extends Screen {
       if (this.lid > 0) this.lid -= dt;
     }
     let tx = 0, ty = 0;
-    if (this.ptr) {
-      const dx = this.ptr.c - this.eye.x, dy = (this.ptr.r - this.eye.y) * this.asp, d = Math.hypot(dx, dy) || 1;
+    const p = this.ptr || this.lp;
+    if (p && (this.ptr || this.lensT)) {
+      const dx = p.c - this.eye.x, dy = (p.r - this.eye.y) * this.asp, d = Math.hypot(dx, dy) || 1;
       const k = Math.min(1, d / 24);
       tx = (dx / d) * k; ty = ((dy / d) * k) / this.asp;
     }
@@ -283,10 +300,20 @@ class SpecimenScreen extends Screen {
     s.y = top + H / 2 - ((x.y0 + x.y1) / 2) * s.scale;
   }
 
+  poked() {
+    super.poked();
+    const s = this.spec;
+    if (!s) return;
+    if (this.card.motif === 'voxel' && !s.burst) s.burst = 0.001; // the cube bursts
+    if (this.card.motif === 'eye') { s.blink = 0.28; s.blinkT = 3; } // the eye blinks
+  }
+
   tick(dt, still) {
     const s = this.spec;
     if (!s) return;
-    this.h += ((this.ptr ? 1 : 0) - this.h) * Math.min(1, dt * 5);
+    const want = this.ptr || this.boost > 0 ? 1 : 0;
+    this.h += (want - this.h) * Math.min(1, dt * 5);
+    if (this.boost > 0) this.boost -= dt;
     if (still) return;
     this.t += dt;
     s.cur = this.ptr ? localPointer(s, { on: true, x: this.ptr.c, y: this.ptr.r * this.asp }) : null;
@@ -316,25 +343,35 @@ class SpecimenScreen extends Screen {
   compose() { this.buf.copy(this.base); }
 }
 
-/* After the last build, an empty slot: a still test card and NO SIGNAL. Never lit. */
+/* After the last build, an empty slot: a still test card and NO SIGNAL. Never lit, but it is the
+ * arcade's cabinet: point at it and it asks for a coin, click it and TOWER starts. */
 class BlankScreen extends Screen {
   build() {
     const { C, R } = this, b = this.base;
     b.clear();
-    this.chrome(b, 'NEXT');
+    this.chrome(b, 'NEXT', 'TOWER');
     // seven bars stepping down from light to dark, the old broadcast test card
     const top = 2, bot = R - 5, bars = 7, bw = Math.floor((C - 8) / bars), x0 = Math.floor((C - bw * bars) / 2);
     for (let k = 0; k < bars; k++) {
       const tone = 0.62 - k * 0.075;
       for (let r = top; r < bot; r++) for (let c = 0; c < bw - 1; c++) b.put(x0 + k * bw + c, r, grey(tone), lv(0.55), -1, 0, 0);
     }
-    const msg = 'NO SIGNAL', mr = Math.round((top + bot) / 2) - 1, mc = Math.round((C - msg.length) / 2);
-    for (let c = mc - 2; c < mc + msg.length + 2; c++) for (let r = mr - 1; r <= mr + 1; r++) b.put(c, r, grey(0.02), lv(1), -1, 0, 0);
-    b.text(mc, mr, msg, grey(0.9), 7);
+    this.msgAt = { r: Math.round((top + bot) / 2) - 1, C };
     this.ready = true;
+    this.compose();
   }
   paint() {}
-  compose() { this.buf.copy(this.base); }
+  compose() {
+    const b = this.buf;
+    b.copy(this.base);
+    // the message plate: NO SIGNAL, or a coin slot while you point at it
+    const msg = this.lensT ? 'INSERT COIN' : 'NO SIGNAL';
+    const { r: mr, C } = this.msgAt || { r: 4, C: this.C };
+    const mc = Math.round((C - msg.length) / 2);
+    for (let c = mc - 2; c < mc + msg.length + 2; c++) for (let r = mr - 1; r <= mr + 1; r++) b.put(c, r, grey(0.02), lv(1), -1, 0, 0);
+    b.text(mc, mr, msg, this.lensT ? red(1) : grey(0.9), 7);
+    this.shownMsg = msg;
+  }
   tick() {}
 }
 
@@ -372,7 +409,7 @@ function queuePaint(s) {
   });
 }
 
-/* ── the set of screens, and drawing them into the canvas ── */
+/* ── the set of screens ── */
 /* Screens outlive a visit to the room: their pictures depend on nothing in the page, so coming
  * back to the shelf finds them built (a specimen sampled in another theme is sampled again). */
 const pool = new Map();
@@ -380,6 +417,7 @@ function pooled(key, make) {
   let s = pool.get(key);
   if (!s) { s = make(); pool.set(key, s); }
   s.lit = false; s.on0 = -1; s.peek = false; s.ptr = null; s.acc = 0; s.fresh = false; s.queued = 0; s.h = 0;
+  s.lens = 0; s.lensT = 0; s.lp = null; s.rips = []; s.boost = 0;
   if (s.ready && s.spec && s.theme !== document.documentElement.dataset.engineTheme) s.stale = true;
   return s;
 }
@@ -407,19 +445,19 @@ export function createScreens(cards, { blank = false } = {}) {
     screens,
     get focus() { return focus; },
     setSmall(v) { small = v; for (const s of screens) if (s.ready && s.builtSmall !== v) s.ready = false; },
-    /* geometry in cells: [{ col, row, C, R }] per screen (canvas coordinates before the rail offset);
-     * asp is the engine's cell aspect (cellH / cellW) */
+    /* sizes in cells: [{ C, R }] per screen (null: not on this layout); asp is the cell aspect */
     layout(boxes, asp) {
       screens.forEach((s, i) => {
         const bx = boxes[i];
-        if (!bx) { s.C = 0; s.R = 0; s.ready = false; return; } // not on this layout
-        s.col = bx.col; s.row = bx.row;
+        if (!bx) { s.C = 0; s.R = 0; s.ready = false; return; }
         const resized = s.C !== bx.C || s.R !== bx.R || s.asp !== asp;
         s.asp = asp;
         if (resized) { s.C = 0; s.size(bx.C, bx.R); }
       });
     },
     build,
+    /* does screen k still need its picture (or a new one, after a theme change)? */
+    needs(k) { const s = screens[k]; return !!s && !!s.C && (!s.ready || s.stale); },
     /* the next screen that still needs its picture: the one asked for first, then nearest to it */
     pending(first = focus) {
       const want = (s) => s.C && (!s.ready || s.stale);
@@ -445,10 +483,42 @@ export function createScreens(cards, { blank = false } = {}) {
       s.lit = true;
       s.on0 = instant ? -1 : t;
     },
-    /* is anything still powering on at time t? */
-    powering(t) {
-      const s = screens[focus];
-      return !!s && s.on0 >= 0 && t - s.on0 < LINE_S + s.R * ROW_S + 0.02;
+    /* is screen i still powering on at time t? */
+    powering(i, t) {
+      const s = screens[i];
+      return !!s && s.lit && s.on0 >= 0 && t - s.on0 < LINE_S + s.R * ROW_S + 0.02;
+    },
+    /* the pointer over screen i (cells), or null when it leaves */
+    point(i, c, r) {
+      const s = screens[i];
+      if (!s) return;
+      if (c == null) { s.lensT = 0; s.ptr = null; if (s instanceof BlankScreen) s.compose(); return; }
+      const was = s.lensT;
+      s.lensT = 1; s.lp = { c, r };
+      s.ptr = s.lit ? { c, r } : null;
+      if (!was && s instanceof BlankScreen) s.compose();
+    },
+    /* a poke at (c, r): a ring through the cells and the specimen's own reaction */
+    poke(i, c, r, t) {
+      const s = screens[i];
+      if (!s) return;
+      s.rips.push({ c, r, t0: t });
+      if (s.rips.length > 4) s.rips.shift();
+      s.poked();
+    },
+    /* does screen i have anything moving at time t (lens easing, a ring running)? */
+    busy(i, t) {
+      const s = screens[i];
+      if (!s) return false;
+      if (Math.abs(s.lensT - s.lens) > 0.01) return true;
+      return s.rips.some((rp) => t - rp.t0 < RIP_LIFE);
+    },
+    /* advance screen i's effects (the lens fades in and out) */
+    step(i, dt) {
+      const s = screens[i];
+      if (!s) return;
+      s.lens += (s.lensT - s.lens) * Math.min(1, dt * 9);
+      if (Math.abs(s.lensT - s.lens) < 0.01) s.lens = s.lensT;
     },
     /* advance the focused screen's idle clock (12 fps); true when its picture changed.
      * A specimen's new picture is sampled in idle time and shown on the next tick. */
@@ -470,29 +540,28 @@ export function createScreens(cards, { blank = false } = {}) {
     touch(i) { const s = screens[i]; if (s?.ready) { s.tick(0, true); s.paint(); s.compose(); } },
     /* stop any sampling still queued */
     stop() { for (const s of screens) { if (s.queued) cancelIdle(s.queued); s.queued = 0; } },
-    /* copy every visible screen into the engine, offset by (dx, dy) cells; rows outside
-     * [r0, r1) are not on screen (a tall stack on a phone) and are left out */
-    draw(e, t, dx = 0, dy = 0, r0 = -Infinity, r1 = Infinity) {
-      for (const s of screens) {
-        if (!s.C) continue;
-        const x0 = s.col - dx, y0 = s.row - dy;
-        if (x0 >= e.cols || x0 + s.C <= 0 || y0 >= e.rows || y0 + s.R <= 0 || y0 + s.R <= r0 || y0 >= r1) continue;
-        blit(e, s, x0, y0, t);
-      }
+    /* draw screen i into its own engine, effects and all */
+    paint(i, e, t) { const s = screens[i]; if (s?.C) blit(e, s, t); },
+    /* the glyphs a screen is made of, for a burst when it is poked */
+    glyphsOf(i) {
+      const s = screens[i];
+      if (s instanceof BlankScreen) return '▀▄█░▒';
+      if (s instanceof HomaScreen) return '.:-=+*#';
+      return s?.card?.motif === 'terminal' ? '$_>/{}' : '·:-=+*#%';
     },
   };
 }
 
-/* One screen into the engine's buffers. Writes the cell arrays directly:
- * the values are already in the engine's format, so this is a copy. */
-function blit(e, s, x0, y0, t) {
+/* One screen into its own engine (it has the screen's cells, maybe one more column or row).
+ * Writes the cell arrays directly: the values are already in the engine's format. */
+function blit(e, s, t) {
   const { cols, rows } = e;
   const C = s.C, R = s.R;
-  const cA = Math.max(0, -x0), cB = Math.min(C, cols - x0);
-  const rA = Math.max(0, -y0), rB = Math.min(R, rows - y0);
-  if (cA >= cB || rA >= rB) return;
+  const cB = Math.min(C, cols), rB = Math.min(R, rows);
   const TC = e.tileC, TA = e.tileA, G = e.glyph, GC = e.glyphC, GA = e.glyphA;
-  const b = s.ready ? s.buf : null;
+  // no picture yet: the screen stays dark, and powers on when its picture arrives (see build)
+  if (!s.ready) return;
+  const b = s.buf;
 
   // powering on: first a line opening across the middle, then the rows coming up under a scan line
   let litRows = R, lineRow = -1, lineHalf = 0;
@@ -500,7 +569,7 @@ function blit(e, s, x0, y0, t) {
     const p = t - s.on0;
     if (p < LINE_S) {
       litRows = 0; lineRow = R >> 1;
-      const q = p / LINE_S;
+      const q = Math.max(0, p) / LINE_S;
       lineHalf = Math.max(1, Math.round((C / 2) * (1 - (1 - q) * (1 - q) * (1 - q))));
     } else {
       const k = Math.floor((p - LINE_S) / ROW_S);
@@ -509,25 +578,25 @@ function blit(e, s, x0, y0, t) {
     }
   }
   const lit = s.lit;
-  const map = lit ? LIT : (s.peek ? PEEK : DIM);
+  const map = lit ? LIT : (s.peek || s.lensT ? PEEK : DIM);
   const cm = C >> 1;
 
-  for (let r = rA; r < rB; r++) {
-    const so = r * C, d0 = (y0 + r) * cols + x0;
+  for (let r = 0; r < rB; r++) {
+    const so = r * C, d0 = r * cols;
     if (r === lineRow) {
-      const a = Math.max(cA, cm - lineHalf), z = Math.min(cB - 1, cm + lineHalf);
+      const a = Math.max(0, cm - lineHalf), z = Math.min(cB - 1, cm + lineHalf);
       for (let c = a; c <= z; c++) { const di = d0 + c; TC[di] = LINE_TILE; TA[di] = 7; G[di] = G_LINE; GC[di] = WHITE; GA[di] = 7; }
       continue;
     }
-    if (!b || r >= litRows) {
+    if (r >= litRows) {
       // the line's soft spill onto the rows beside it; the panel itself is the page's (see work.css)
       if (lineRow >= 0 && (r === lineRow + 1 || (litRows === 0 && r === lineRow - 1))) {
-        const a = Math.max(cA, Math.ceil(cm - lineHalf * 0.85)), z = Math.min(cB - 1, Math.floor(cm + lineHalf * 0.85));
+        const a = Math.max(0, Math.ceil(cm - lineHalf * 0.85)), z = Math.min(cB - 1, Math.floor(cm + lineHalf * 0.85));
         for (let c = a; c <= z; c++) if ((c + r) & 1) { const di = d0 + c; G[di] = G_DOT; GC[di] = GLOW; GA[di] = 4; }
       }
       continue;
     }
-    for (let c = cA; c < cB; c++) {
+    for (let c = 0; c < cB; c++) {
       const si = so + c;
       const tc = b.tc[si], g = b.g[si];
       if (tc < 0 && g < 0) continue;
@@ -544,4 +613,79 @@ function blit(e, s, x0, y0, t) {
       }
     }
   }
+  if (litRows < R) return; // effects wait until the screen is fully on
+  if (s.lens > 0.02 && s.lp) lens(e, s, b, lit, cB, rB);
+  if (s.rips.length) ripples(e, s, b, t, cB, rB);
+}
+
+/* Under the pointer: a lit screen glows (its cells a few steps brighter, the empty glass warming),
+ * a screen in standby shows its true colours in a circle, like a flashlight on a dark window. */
+function lens(e, s, b, lit, cB, rB) {
+  const { cols } = e, asp = s.asp || 1.57, k = s.lens;
+  const cx = s.lp.c + 0.5, cy = s.lp.r + 0.5, R = LENS_R, ry = R / asp;
+  const c0 = Math.max(0, Math.floor(cx - R)), c1 = Math.min(cB - 1, Math.ceil(cx + R));
+  const r0 = Math.max(0, Math.floor(cy - ry)), r1 = Math.min(rB - 1, Math.ceil(cy + ry));
+  const TC = e.tileC, TA = e.tileA, G = e.glyph, GC = e.glyphC, GA = e.glyphA;
+  for (let r = r0; r <= r1; r++) {
+    const dy = (r + 0.5 - cy) * asp;
+    for (let c = c0; c <= c1; c++) {
+      const dx = c + 0.5 - cx, d = Math.sqrt(dx * dx + dy * dy) / R;
+      if (d >= 1) continue;
+      const f = k * (1 - d) * (1 - d);
+      const di = r * cols + c, si = r * s.C + c;
+      const tc = b.tc[si], g = b.g[si];
+      if (lit) {
+        const n = Math.round(f * 4);
+        if (tc >= 0) { TC[di] = up(LIT[tc], n); TA[di] = Math.min(7, TA[di] + n); }
+        else if (f > 0.12) { TC[di] = red(0.14 + f * 0.22); TA[di] = Math.max(1, Math.round(f * 5)); }
+        if (g >= 0) { GC[di] = up(LIT[b.gc[si]], n); GA[di] = Math.min(7, b.ga[si] + n); G[di] = g; }
+        continue;
+      }
+      // standby: inside the circle the picture is lit, its rim stays half lit
+      if (f < 0.05) continue;
+      const m = f > 0.22 ? LIT : PEEK;
+      if (tc >= 0) { TC[di] = m[tc]; TA[di] = Math.max(TA[di], Math.round(b.ta[si] * Math.min(1, 0.5 + f * 1.4))); }
+      if (g >= 0) { G[di] = g; GC[di] = m[b.gc[si]]; GA[di] = Math.max(GA[di], Math.round(b.ga[si] * Math.min(1, 0.4 + f * 1.6))); }
+    }
+  }
+}
+
+/* A poke: a ring runs out from the finger, pushing the picture outward and lighting what it passes. */
+function ripples(e, s, b, t, cB, rB) {
+  const { cols } = e, asp = s.asp || 1.57;
+  const TC = e.tileC, TA = e.tileA, G = e.glyph, GC = e.glyphC, GA = e.glyphA;
+  let live = 0;
+  for (const rp of s.rips) {
+    const p = (t - rp.t0) / RIP_LIFE;
+    if (p < 0 || p >= 1) continue;
+    live++;
+    const rad = 1 + (1 - (1 - p) * (1 - p)) * RIP_MAX, amp = Math.pow(1 - p, 1.4), band = 1.6;
+    const cx = rp.c + 0.5, cy = rp.r + 0.5;
+    const c0 = Math.max(0, Math.floor(cx - rad - band)), c1 = Math.min(cB - 1, Math.ceil(cx + rad + band));
+    const r0 = Math.max(0, Math.floor(cy - (rad + band) / asp)), r1 = Math.min(rB - 1, Math.ceil(cy + (rad + band) / asp));
+    for (let r = r0; r <= r1; r++) {
+      const dy = (r + 0.5 - cy) * asp;
+      for (let c = c0; c <= c1; c++) {
+        const dx = c + 0.5 - cx, d = Math.sqrt(dx * dx + dy * dy);
+        const off = Math.abs(d - rad);
+        if (off >= band || d < 0.01) continue;
+        const w = (1 - off / band) * amp;
+        // the picture here comes from a little further in: the ring pushes it out
+        const sc = Math.round(c - (dx / d) * 1.6), sr = Math.round(r - (dy / d) * 1.6 / asp);
+        const di = r * cols + c;
+        const n = Math.round(w * 5);
+        if (sc >= 0 && sr >= 0 && sc < s.C && sr < s.R) {
+          const si = sr * s.C + sc;
+          const tc = b.tc[si], g = b.g[si];
+          if (tc >= 0 || g >= 0) {
+            if (tc >= 0) { TC[di] = up(LIT[tc], n); TA[di] = Math.min(7, b.ta[si] + 1); } else { TC[di] = -1; TA[di] = 0; }
+            if (g >= 0) { G[di] = g; GC[di] = up(LIT[b.gc[si]], n); GA[di] = Math.min(7, b.ga[si] + n); } else { G[di] = -1; GA[di] = 0; }
+            continue;
+          }
+        }
+        if (w > 0.18) { G[di] = RING[Math.min(4, Math.floor(w * 5))]; GC[di] = red(0.5 + w * 0.5); GA[di] = Math.round(w * 7); }
+      }
+    }
+  }
+  if (!live) s.rips.length = 0;
 }

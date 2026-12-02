@@ -4,14 +4,13 @@ import home from './home.js';
 import work from './work.js';
 import research from './research.js';
 import writing from './writing.js';
-import resume from './resume.js';
 import now from './now.js';
 import { compose, ORDER } from './shared.js';
 
 const meta = (id) => ORDER.find((r) => r.id === id);
 export const ROOMS = [
   { ...home, ...meta('home') },
-  { ...compose(work, [{ room: resume, id: 'timeline', label: 'Timeline' }]), ...meta('work') },
+  { ...work, ...meta('work') },
   { ...compose(writing, [{ room: research, id: 'papers', label: 'Papers' }]), ...meta('writing') },
   { ...now, ...meta('now') },
 ];

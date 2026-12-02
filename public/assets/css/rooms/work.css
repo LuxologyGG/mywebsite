@@ -1,7 +1,9 @@
 /*
- * work: the shelf. A rail of cell screens under a huge pinned name; the name
- * is blended by difference, so lit cells invert its letters as they pass.
- * Desktop first, then the phone's own design (a snapping stack of screens).
+ * work: the shelf, then the long version (#timeline), and the arcade (TOWER).
+ * The shelf is a rail of cell screens under a huge pinned name; the name is
+ * blended by difference, so lit cells invert its letters as they pass. Every
+ * screen is a toy (it leans, glows, squishes and rings: see work/shelf.js).
+ * Desktop first, then the phone's own design (a stack of screens).
  */
 
 .v-work { --w-size: clamp(64px, 11vw, 200px); }
@@ -12,7 +14,7 @@
 /* ── the pinned name ── */
 .w-head { position: relative; padding: clamp(8px, 2.2vh, 28px) var(--gutter) 0; pointer-events: none; }
 .v-work .w-name {
-  position: relative; z-index: 2;
+  position: relative; z-index: 3;
   display: block; height: 1.14em; margin: 0 0 calc(var(--w-size) * -0.56);
   font: 400 var(--w-size)/1.14 var(--display-35); letter-spacing: -.012em;
   color: var(--w-dif, var(--ink));
@@ -33,50 +35,62 @@
   --scr-h: 352px;
   position: relative; z-index: 1;
   height: calc(var(--scr-h) + 88px);
-  overflow: clip; overflow-clip-margin: 6px;
+  overflow: clip; overflow-clip-margin: 10px;
   touch-action: pan-y; user-select: none; -webkit-user-select: none;
   cursor: grab;
 }
 .w-rail.dragging { cursor: grabbing; }
-/* the canvas lies over the panels (the strip paints them); it is transparent and lets every pointer through */
-.w-cells { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
-.w-canvas { position: absolute; left: 0; top: 0; will-change: transform; }
-.w-strip { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; list-style: none; will-change: transform; }
-.w-card { position: absolute; top: 0; bottom: 0; }
+.w-strip { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; will-change: transform; }
+.w-card { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; }
 
-.w-hit { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; cursor: inherit; -webkit-tap-highlight-color: transparent; }
-.w-hit:focus-visible { outline: none; }
-/* the panel behind each picture: one square per cell with a gutter, the same grid the canvas
- * draws on (--cw, --ch and --gap come from the room, to the device pixel), and a faint reflection
- * across the glass. Static, so it costs the canvas nothing. */
+/* a screen: the panel behind its picture (one square per cell with a gutter, the same grid the
+ * canvas draws on: --cw, --ch and --gap come from the room, to the device pixel, plus a faint
+ * reflection across the glass), its own canvas over that, and a little "play" tag */
+.w-scrbox { position: relative; flex: none; height: var(--scr-h); border-radius: 3px; overflow: hidden; will-change: transform; -webkit-tap-highlight-color: transparent; }
 .w-scr {
   --bp: color-mix(in srgb, var(--ink) 5%, var(--bg));
-  display: block; flex: none; height: var(--scr-h); border-radius: 3px;
+  position: absolute; inset: 0;
   background-color: var(--bp);
   background-image:
     repeating-linear-gradient(90deg, transparent 0 calc(var(--cw, 7px) - var(--gap, 1px)), var(--bg) 0 var(--cw, 7px)),
     repeating-linear-gradient(180deg, transparent 0 calc(var(--ch, 11px) - var(--gap, 1px)), var(--bg) 0 var(--ch, 11px)),
     linear-gradient(118deg, transparent 16%, color-mix(in srgb, var(--ink) 2.4%, transparent) 16% 30%, transparent 30%);
-  transition: background-color .3s cubic-bezier(.2, 0, 0, 1), box-shadow .12s;
+  transition: background-color .3s cubic-bezier(.2, 0, 0, 1);
 }
+.w-canvas { position: absolute; left: 0; top: 0; }
 /* switched on: the glass warms to the accent a moment after the line opens */
-.w-card.is-on .w-scr, .w-pcard.is-on .w-scr { --bp: color-mix(in srgb, var(--accent) 6%, var(--bg)); transition-delay: .18s, 0s; }
-.w-hit:focus-visible .w-scr { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--accent); }
+.w-card.is-on .w-scr, .w-pcard.is-on .w-scr { --bp: color-mix(in srgb, var(--accent) 6%, var(--bg)); transition-delay: .18s; }
+.w-card.is-on .w-scrbox, .w-cab { cursor: pointer; }
 
-/* the label strip under each screen */
-.w-lab { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: baseline; padding-top: 16px; }
+.w-tip {
+  position: absolute; right: 10px; top: 10px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+  border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--accent-ink); background: var(--accent);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 80%, transparent);
+  opacity: 0; translate: 0 -6px; scale: .9;
+  transition: opacity .15s, translate .45s var(--spring), scale .45s var(--spring);
+  pointer-events: none;
+}
+.w-tip::before { content: '▶'; font-size: 8px; }
+.w-card.is-on .w-scrbox:hover .w-tip, .w-cab:hover .w-tip { opacity: 1; translate: 0 0; scale: 1; }
+
+/* the label under each screen: the screen's own button (it opens the manual) */
+.w-hit { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: baseline; width: 100%; padding: 16px 0 6px; text-align: left; -webkit-tap-highlight-color: transparent; }
+.w-hit:focus-visible { outline: none; }
+.w-hit:focus-visible .w-t { text-decoration: underline 1.5px var(--accent); text-underline-offset: 6px; }
 .w-num { font: 400 11px/1 var(--mono); color: var(--ink-4); transition: color .15s; }
-.w-t { font: 400 28px/1.05 var(--display); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
+.w-t { display: block; justify-self: start; max-width: 100%; font: 400 28px/1.05 var(--display); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; transform-origin: 0 80%; }
 .w-m { grid-column: 2; display: flex; justify-content: space-between; gap: 12px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-4); transition: color .15s; }
-.w-go { color: var(--ink-2); opacity: 0; transition: opacity .12s; }
+.w-go { color: var(--accent); opacity: 0; translate: -4px 0; transition: opacity .12s, translate .35s var(--spring); }
 .w-card.is-on .w-t { color: var(--ink); }
 .w-card.is-on .w-num { color: var(--ink-2); }
 .w-card.is-on .w-m { color: var(--ink-3); }
-.w-card.is-on .w-hit:hover .w-go, .w-card.is-on .w-hit:focus-visible .w-go { opacity: 1; }
+.w-hit:hover .w-go, .w-hit:focus-visible .w-go { opacity: 1; translate: 0 0; }
 .w-card:not(.is-on) .w-hit:hover .w-t { color: var(--ink-2); }
 
-/* ── under the rail: where you are, the ruler, how to move, the manual ── */
-.w-foot { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto auto; align-items: center; column-gap: 28px; padding: 6px var(--gutter) 0; }
+/* ── under the rail: where you are, the ruler, how to move, the arcade, the manual ── */
+.w-foot { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto auto auto; align-items: center; column-gap: 24px; padding: 6px var(--gutter) 0; }
 .w-count { display: inline-flex; font: 400 22px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
 .w-dig { display: inline-block; height: 22px; overflow: clip; }
 .w-dig .w-slot-w { line-height: 22px; }
@@ -84,9 +98,10 @@
 
 .w-ruler { position: relative; display: flex; gap: 3px; height: 32px; cursor: pointer; touch-action: none; }
 .w-seg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
-.w-seg i { display: block; width: 100%; height: 1px; background: var(--line-3); transition: background-color .12s, height .12s; }
-.w-seg:hover i { background: var(--ink-3); }
+.w-seg i { display: block; width: 100%; height: 1px; background: var(--line-3); transition: background-color .12s, scale .3s var(--spring); }
+.w-seg:hover i { background: var(--ink-3); scale: 1 3; }
 .w-seg.is-on i { height: 3px; background: var(--ink); }
+.w-seg.is-on:hover i { scale: 1 1.6; }
 .w-win { position: absolute; left: 0; top: 10px; height: 12px; border: 1px solid var(--line-2); border-radius: 2px; pointer-events: none; will-change: transform; }
 
 .w-hint { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-3); white-space: nowrap; }
@@ -94,6 +109,7 @@
 .w-open { display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 14px; border: 1px solid var(--line-2); border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); transition: color .12s, border-color .12s; }
 .w-open:hover, .w-open[aria-expanded='true'] { color: var(--ink); border-color: var(--line-3); }
 .w-open .kbd { padding: 2px 5px; }
+.w-chip { justify-self: end; }
 
 /* the manual: a solid plate under the shelf */
 .w-manual { padding: 28px var(--gutter) 8px; }
@@ -118,31 +134,113 @@
 .w-man-x i::before, .w-man-x i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
 .w-man-x i::after { transform: translate(-50%, -50%) rotate(-45deg); }
 
-/* the shelf runs edge to edge, so its last line does too */
+/* ═══════════════ the long version (#timeline) ═══════════════ */
+#timeline { scroll-margin-top: calc(var(--frame-h) + 4px); }
+.tl { max-width: calc(var(--maxw) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+
+.tl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; padding: clamp(80px, 13vh, 136px) 0 26px; border-bottom: 1px solid var(--line); }
+.tl-k { margin: 0 0 16px; }
+.tl-title { margin: 0; font: 400 clamp(52px, 7.4vw, 112px)/.9 var(--display-35); letter-spacing: -.008em; color: var(--ink); }
+.tl-meta { margin: 16px 0 0; font: 400 11px/1 var(--mono); letter-spacing: .06em; color: var(--ink-3); }
+.tl-h-r { display: grid; justify-items: end; gap: 16px; }
+.tl-pdf { height: 44px; }
+.tl-keys { display: flex; gap: 2px; }
+.tl-key { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); transition: color .12s, border-color .12s; }
+.tl-key i { width: 7px; height: 7px; background: var(--ink-4); transition: background-color .12s, rotate .4s var(--spring); }
+.tl-key:hover { color: var(--ink); }
+.tl-key:hover i { rotate: 45deg; background: var(--ink-2); }
+.tl-key[aria-pressed='true'] { color: var(--ink); border-color: var(--line-2); }
+.tl-key[aria-pressed='true'] i { background: var(--accent); rotate: 45deg; }
+.tl-key-s { display: none; }
+
+/* the list and the figure */
+.tl-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 56px; align-items: start; }
+.tl-rows { list-style: none; margin: 0; padding: 0 0 50vh; }
+.tl-row { position: relative; border-bottom: 1px solid var(--line); transition: opacity .2s var(--ease); }
+.tl-row.dim { opacity: .22; }
+.tl-row.ping { animation: tl-ping 1.1s var(--ease); }
+@keyframes tl-ping { 0%, 30% { background: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { background: transparent; } }
+.tl-hit { display: grid; grid-template-columns: 116px 104px minmax(0, 1fr); align-items: stretch; width: 100%; min-height: 66px; padding: 0; text-align: left; -webkit-tap-highlight-color: transparent; }
+.tl-when { align-self: center; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-3); transition: color .15s; }
+
+/* the six lanes: a line wherever a lane is running, a square where the entry sits */
+.tl-lanes { display: grid; grid-template-columns: repeat(6, 16px); }
+.ln { position: relative; }
+.ln.on::before { content: ''; position: absolute; left: 50%; top: 0; bottom: -1px; width: 1px; background: var(--line-3); transition: background-color .2s; }
+.ln.on.top::before { top: 50%; }
+.ln.on.end::before { bottom: 50%; }
+.ln.on.top.end::before { display: none; }
+.ln.node::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3px 0 0 -3px; background: var(--ink-3); transition: background-color .15s, scale .3s var(--spring), rotate .3s var(--spring); }
+.tl-row.on .ln.node::after { background: var(--accent); scale: 1.35; }
+/* point at a row: its lanes light up and its node does a little dance */
+.tl-hit:hover .ln.on::before { background: color-mix(in srgb, var(--ink) 48%, transparent); }
+.tl-hit:hover .ln.node.on::before { background: var(--accent); }
+.tl-hit:hover .ln.node::after { background: var(--ink); scale: 1.4; rotate: 45deg; animation: tl-wig .6s var(--spring); }
+.tl-row.on .tl-hit:hover .ln.node::after { background: var(--accent); }
+@keyframes tl-wig { 0% { rotate: 0deg; scale: 1; } 30% { rotate: 70deg; scale: 1.8; } 55% { rotate: 30deg; scale: 1.25; } 78% { rotate: 52deg; scale: 1.5; } 100% { rotate: 45deg; scale: 1.4; } }
+.tl-what { display: grid; align-content: center; gap: 3px; padding: 12px 0 12px 10px; }
+.tl-role { font: 600 17px/1.3 var(--sans); color: var(--ink-2); transition: color .15s; }
+.tl-org { font: 400 15px/1.4 var(--sans); color: var(--ink-3); }
+.tl-hit:hover .tl-role, .tl-row.on .tl-role { color: var(--ink); }
+.tl-hit:hover .tl-when { color: var(--ink-2); }
+.tl-more { display: none; }
+
+.tl-fig { position: sticky; top: calc(var(--frame-h) + 28px); display: grid; gap: 22px; }
+.tl-canvas { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: color-mix(in srgb, var(--bg-2) 70%, transparent); cursor: crosshair; transition: border-color .2s; }
+.tl-canvas:hover { border-color: var(--line-2); }
+.tl-canvas canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.tl-detail { display: grid; gap: 10px; }
+.tl-detail .kicker { margin: 0; }
+.tl-d-role { margin: 0; font: 400 34px/1.05 var(--display); color: var(--ink); }
+.tl-d-org { margin: 0; font: 400 15px/1.45 var(--sans); color: var(--ink-2); }
+.tl-d-list { margin: 4px 0 0; padding: 0 0 0 16px; display: grid; gap: 8px; font: 400 15px/1.55 var(--sans); color: var(--ink-2); }
+.tl-d-list li::marker { color: var(--accent); }
+.tl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+
+/* after the list */
+.tl-rest { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 40px; padding: 56px 0 24px; border-top: 1px solid var(--line); }
+.tl-rest .kicker { margin: 0 0 10px; }
+.tl-rest-l { margin: 0; font: 400 15px/1.65 var(--sans); color: var(--ink-2); }
+.tl-rest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font: 400 15px/1.4 var(--sans); color: var(--ink-2); }
+
+/* the page runs edge to edge, so its last line does too */
 .v-work .next-room { max-width: none; margin-top: 40px; }
+
+/* ═══════════════ the arcade (TOWER) ═══════════════ */
+.w-arcade {
+  position: fixed; left: 0; right: 0; top: var(--frame-h); bottom: var(--bar-h); z-index: 58;
+  overflow: hidden; background: var(--bg);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transition: opacity .18s cubic-bezier(.2, 0, 0, 1);
+}
+.w-arcade.on { opacity: 1; }
+.w-arcade[hidden] { display: none; }
+.ta-world { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.ta-world .cells { position: absolute; left: 0; top: 0; }
+.ta-over { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.w-arcade .gs { z-index: 6; }
 
 /* ═══════════════ phones: a stack of screens, each with its own name ═══════════════ */
 @media (max-width: 760px) {
-  html[data-room='work'] { scroll-snap-type: y proximity; }
   .v-work { --w-size: 21vw; }
-  .w-head { padding: 20px var(--gutter) 0; scroll-snap-align: start; scroll-margin-top: calc(var(--frame-h) + env(safe-area-inset-top)); }
+  .w-head { padding: 20px var(--gutter) 0; }
   .v-work .w-name { margin: 0; color: var(--ink); mix-blend-mode: normal; }
-  .w-kick { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; }
+  .w-kick { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0 0; pointer-events: auto; }
+  .w-kick .kicker { margin: 0; }
   .w-kick b { color: var(--ink-2); }
+  .w-kick .play-chip { min-height: 44px; padding: 0 16px; }
 
   .w-list { position: relative; padding: 14px var(--gutter) 0; }
-  .w-list .w-cells { top: 0; bottom: 0; left: var(--gutter); right: var(--gutter); }
-  .w-pcard { position: relative; z-index: 1; padding: 22px 0 26px; border-top: 1px solid var(--line); scroll-snap-align: start; scroll-margin-top: calc(var(--frame-h) + env(safe-area-inset-top)); }
+  .w-pcard { position: relative; z-index: 1; padding: 22px 0 26px; border-top: 1px solid var(--line); }
   .w-plab { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 6px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-3); }
   .w-plab .w-num { color: var(--ink-3); }
   .w-pcard.is-on .w-plab .w-num { color: var(--ink); }
   .w-pt { margin: 0 0 14px; font: 400 clamp(36px, 11.5vw, 52px)/1 var(--display-35); color: var(--ink); }
-  .w-list .w-hit { display: block; width: auto; height: auto; cursor: pointer; }
-  .w-list .w-scr { height: auto; aspect-ratio: 16 / 10; border-radius: 3px; }
-  .w-list .w-hit:focus-visible .w-scr { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--accent); }
+  .w-list .w-scrbox { height: auto; cursor: pointer; }
+  .w-pcard.is-on .w-tip { opacity: 1; translate: 0 0; scale: 1; }
   .w-pfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
   .w-tog, .w-plink { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 2px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); }
-  .w-tog i { width: 7px; height: 7px; margin-top: -4px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); transition: transform .18s cubic-bezier(.2, 0, 0, 1), margin .18s; }
+  .w-tog i { width: 7px; height: 7px; margin-top: -4px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); transition: transform .3s var(--spring), margin .18s; }
   .w-tog[aria-expanded='true'] { color: var(--ink); }
   .w-tog[aria-expanded='true'] i { transform: rotate(-135deg); margin-top: 4px; }
   .w-pman { margin-top: 4px; }
@@ -153,5 +251,35 @@
   .w-man-d { font-size: 16px; }
   .w-sp { grid-template-columns: 92px minmax(0, 1fr); }
   .w-sp dd { font-size: 16px; }
+
+  .tl-head { flex-direction: column; align-items: flex-start; gap: 20px; padding: 64px 0 18px; }
+  .tl-title { font-size: clamp(48px, 15vw, 72px); }
+  .tl-h-r { justify-items: start; width: 100%; gap: 12px; }
+  .tl-keys { width: 100%; justify-content: space-between; }
+  .tl-key { width: 46px; height: 44px; padding: 0; justify-content: center; }
+  .tl-key i, .tl-key-l { display: none; }
+  .tl-key-s { display: inline; }
+  .tl-body { grid-template-columns: 1fr; gap: 0; }
+  .tl-fig { order: -1; position: sticky; top: calc(var(--frame-h) + env(safe-area-inset-top)); z-index: 3; margin: 0 calc(-1 * var(--gutter)); padding: 8px var(--gutter); gap: 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tl-canvas { aspect-ratio: auto; height: 24svh; border-radius: 10px; }
+  .tl-detail { display: none; }
+  .tl-rows { padding-bottom: 42svh; }
+  .tl-hit { grid-template-columns: 72px 64px minmax(0, 1fr); min-height: 60px; }
+  .tl-lanes { grid-template-columns: repeat(6, 10px); }
+  .tl-role { font-size: 16px; }
+  .tl-org { font-size: 14px; }
+  .tl-row.open .tl-more { display: block; padding: 0 0 16px 136px; }
+  .tl-more ul { margin: 0; padding: 0 0 0 14px; display: grid; gap: 6px; font: 400 15px/1.5 var(--sans); color: var(--ink-2); }
+  .tl-more .tl-tags { margin-top: 10px; }
+  .tl-rest { grid-template-columns: 1fr; gap: 26px; padding-top: 40px; }
   .v-work .next-room { margin-top: 12px; }
+
+  .w-arcade { top: calc(var(--frame-h) + env(safe-area-inset-top)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-hit:hover .ln.node::after { animation: none; }
+  .tl-row.ping { animation-duration: .01s; }
+  .w-tip, .w-go { transition: opacity .15s; }
+  .w-arcade { transition: none; }
 }
