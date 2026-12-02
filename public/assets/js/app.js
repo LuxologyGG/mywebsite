@@ -1,5 +1,5 @@
 /*
- * app.js: camr.one, booted. A fixed frame, seven rooms that each lay
+ * app.js: camr.one, booted. A fixed frame, four rooms that each lay
  * themselves out their own way, the room name carried from one to the next,
  * a new palette every visit, and a live connection to everyone else here.
  */

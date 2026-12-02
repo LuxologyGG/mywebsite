@@ -6,7 +6,6 @@ import research from './research.js';
 import writing from './writing.js';
 import resume from './resume.js';
 import now from './now.js';
-import guestbook from './guestbook.js';
 import { compose, ORDER } from './shared.js';
 
 const meta = (id) => ORDER.find((r) => r.id === id);
