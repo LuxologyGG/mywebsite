@@ -1,18 +1,20 @@
 /*
- * chrome.js: the frame every room shares. The seven rooms as words on
- * desktop; a bottom bar and an index sheet on phones; the live "here" count
- * with everyone's local time; cv and mail always one step away; the command
- * palette (Cmd/Ctrl+K); number keys 1-7 and [ ] to move between rooms.
+ * chrome.js: the frame every room shares. The four rooms as words on desktop,
+ * with a marker that slides between them; tabs along the bottom on phones;
+ * the live "here" count with everyone's local time; cv and mail always one
+ * step away; the sound switch; the command palette (Cmd/Ctrl+K); number keys
+ * 1-4 and [ ] to move between rooms.
  */
 
-import { $, $$, h, clock, tzAbbr, toast, copy } from '../core/util.js';
+import { $, $$, h, clock, tzAbbr, toast, copy, reduced } from '../core/util.js';
 import { live } from '../data/live.js';
 import { EMAIL, RESUME } from '../content/site.js';
 
-/* ── the frame: room words, phone bar, index sheet, cv + mail ── */
+/* ── the frame: room words with a sliding marker, phone tabs, cv + mail, sound ── */
 export function initFrame(rooms, router) {
   const nav = $('[data-rooms]');
-  nav.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'rm', dataset: { room: r.id } }, r.label)));
+  const ind = h('i', { class: 'rm-ind', 'aria-hidden': 'true' });
+  nav.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'rm', dataset: { room: r.id } }, r.label)), ind);
 
   const cv = $('[data-cv]');
   if (cv && RESUME?.view) cv.href = RESUME.view;
@@ -23,30 +25,13 @@ export function initFrame(rooms, router) {
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
-  // phones: a bottom bar (previous, this room, next) and a sheet of all seven
-  const barN = $('[data-bar-n]'), barL = $('[data-bar-l]');
-  const sheet = $('[data-sheet]');
-  sheet.replaceChildren(
-    h('p', { class: 'kicker sh-k', text: 'rooms' }),
-    h('ol', { class: 'sh-list' }, ...rooms.map((r) => h('li', {}, h('a', { href: r.path, dataset: { room: r.id } }, h('span', { class: 'sh-n', text: r.numeral }), h('span', { class: 'sh-l', text: r.label }))))),
-    h('div', { class: 'sh-foot' },
-      h('a', { class: 'btn small', href: RESUME?.view || '#', target: '_blank', rel: 'noopener' }, 'cv ↗'),
-      h('button', { class: 'btn small', type: 'button', 'data-sheet-mail': '' }, 'copy email')),
-    h('button', { class: 'icon-btn sh-x', type: 'button', 'aria-label': 'Close', 'data-sheet-close': '', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' }));
-  let from = null;
-  const openSheet = () => { from = document.activeElement; sheet.hidden = false; (sheet.querySelector('[aria-current="page"]') || sheet.querySelector('a'))?.focus(); };
-  const closeSheet = () => { if (sheet.hidden) return; sheet.hidden = true; from?.focus?.({ preventScroll: true }); };
-  $('[data-bar-open]').addEventListener('click', openSheet);
-  $('[data-bar-prev]').addEventListener('click', () => router.step(-1));
-  $('[data-bar-next]').addEventListener('click', () => router.step(1));
-  sheet.addEventListener('click', (e) => {
-    if (e.target.closest('[data-sheet-mail]')) { copy(EMAIL, `${EMAIL} copied`); return; }
-    if (e.target.closest('a,[data-sheet-close]') || e.target === sheet) closeSheet();
-  });
-  sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); } });
-
-  // swipe sideways on the bar itself (rooms keep their own gestures)
+  // phones: the four rooms as tabs along the bottom, with a marker that slides between them
   const bar = $('[data-bar]');
+  const tabInd = h('i', { class: 'tab-ind', 'aria-hidden': 'true' });
+  bar.replaceChildren(...rooms.map((r) => h('a', { href: r.path, class: 'tab', dataset: { room: r.id } },
+    h('span', { class: 'tab-n', text: r.numeral }), h('span', { class: 'tab-l', text: r.label }))), tabInd);
+
+  // swipe sideways on the bar to step between rooms (rooms keep their own gestures)
   let sx = 0, sy = 0, st = 0;
   bar.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
   bar.addEventListener('touchend', (e) => {
@@ -54,12 +39,54 @@ export function initFrame(rooms, router) {
     if (Math.abs(dx) > 48 && Math.abs(dy) < Math.abs(dx) * 0.6 && performance.now() - st < 900) { navigator.vibrate?.(6); router.step(dx < 0 ? 1 : -1); }
   }, { passive: true });
 
+  // the marker: it stretches from the old word to the new one, then lets go of the old end
+  let lastX = null, lastTab = null;
+  const slide = (el, to, from, w, wFrom) => {
+    el.getAnimations().forEach((a) => a.cancel());
+    if (from == null || reduced()) { el.style.transform = `translateX(${to}px) scaleX(${w / 6})`; return; }
+    const lo = Math.min(from, to), hi = Math.max(from + wFrom, to + w);
+    el.style.transform = `translateX(${to}px) scaleX(${w / 6})`;
+    el.animate([
+      { transform: `translateX(${from}px) scaleX(${wFrom / 6})` },
+      { transform: `translateX(${lo}px) scaleX(${(hi - lo) / 6})`, offset: 0.45 },
+      { transform: `translateX(${to}px) scaleX(${w / 6})` },
+    ], { duration: 520, easing: 'cubic-bezier(.65,0,.25,1)' });
+  };
+  const place = (room) => {
+    const word = nav.querySelector(`.rm[data-room="${room.id}"]`);
+    if (word && nav.offsetParent) {
+      const x = word.offsetLeft + 10, w = word.offsetWidth - 20;
+      slide(ind, x, lastX ? lastX.x : null, w, lastX ? lastX.w : w);
+      lastX = { x, w };
+    }
+    const tab = bar.querySelector(`.tab[data-room="${room.id}"]`);
+    if (tab && bar.getClientRects().length) {
+      const w = tab.offsetWidth - 12, x = tab.offsetLeft + 6;
+      slide(tabInd, x, lastTab ? lastTab.x : null, w, lastTab ? lastTab.w : w);
+      lastTab = { x, w };
+    }
+  };
+  let curRoom = null;
+  const replace = () => { lastX = null; lastTab = null; if (curRoom) place(curRoom); };
+  window.addEventListener('resize', replace);
+  document.fonts?.ready?.then(replace);
+
   return (room) => {
     for (const a of $$('a[data-room]')) a.removeAttribute('aria-current');
     for (const a of $$(`a[data-room="${room.id}"]`)) a.setAttribute('aria-current', 'page');
-    barN.textContent = room.numeral; barL.textContent = room.label;
-    closeSheet();
+    curRoom = room;
+    place(room);
   };
+}
+
+/* ── sound: off until asked for; the speaker shows its waves while it is on ── */
+export function initSound(sfx) {
+  const btn = $('[data-sound]');
+  if (!btn) return;
+  const paint = (on) => { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); };
+  paint(sfx.on);
+  sfx.onChange(paint);
+  btn.addEventListener('click', () => sfx.toggle());
 }
 
 /* ── the "here" count, and who those people are ── */
@@ -99,11 +126,11 @@ export function initHere() {
   render();
 }
 
-/* ── keys between rooms: 1-7, and [ ] for previous / next ── */
+/* ── keys between rooms: 1-4, and [ ] for previous / next ── */
 export function initRoomKeys(rooms, router) {
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (!document.querySelector('[data-cmdk]').hidden) return;
+    if (!document.querySelector('[data-cmdk]').hidden || document.querySelector('.gs:not([hidden])')) return;
     const n = Number(e.key);
     if (n >= 1 && n <= rooms.length) { e.preventDefault(); router.go(rooms[n - 1].path); }
     else if (e.key === '[') { e.preventDefault(); router.step(-1); }

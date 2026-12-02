@@ -12,7 +12,10 @@ import { syncEngineTheme, setFavicon, initThemeToggle } from './theme/palettes.j
 import { createRouter } from './router.js';
 import { ROOMS } from './rooms/index.js';
 import { initLive, live } from './data/live.js';
-import { initFrame, initHere, initRoomKeys, initPalette } from './ui/chrome.js';
+import { initFrame, initHere, initRoomKeys, initPalette, initSound } from './ui/chrome.js';
+import { initPress } from './ui/press.js';
+import { fx } from './ui/fx.js';
+import { sfx } from './ui/sfx.js';
 import { createCarry } from './ui/carry.js';
 import { initPeers } from './ui/peers.js';
 import { initInteractions } from './ui/interactions.js';
@@ -34,6 +37,11 @@ async function boot() {
   const ctx = { stage, cells, get small() { return window.matchMedia('(max-width: 760px)').matches; } };
   const carry = createCarry(document.querySelector('[data-carry]'));
   let setNav = () => {};
+  let tapAt = null;
+  document.addEventListener('pointerdown', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (a && a.origin === location.origin) tapAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+  }, { passive: true, capture: true });
   let peers = null;
   const router = createRouter({
     rooms: ROOMS,
@@ -41,6 +49,10 @@ async function boot() {
     carry,
     onEnter: (room) => {
       setNav(room);
+      // a room change you clicked sends a ring of glyphs out from where you clicked
+      if (tapAt && performance.now() - tapAt.t < 700) fx.wave(tapAt.x, tapAt.y);
+      tapAt = null;
+      sfx.play('whoosh', { gain: 0.7 });
       peers?.clear();
       stage.active(room.id === 'home');
       setFavicon({ room: room.id === 'home' ? 'c' : room.id });
@@ -49,6 +61,8 @@ async function boot() {
   });
   setNav = initFrame(ROOMS, router);
   initThemeToggle(document.querySelector('[data-theme-toggle]'));
+  initSound(sfx);
+  initPress();
   initHere();
   initRoomKeys(ROOMS, router);
   initPalette(() => [
@@ -56,6 +70,7 @@ async function boot() {
     { group: 'Do', label: 'Copy my email', hint: EMAIL, icon: '@', top: true, run: () => copy(EMAIL, `${EMAIL} copied`) },
     { group: 'Do', label: 'Open the CV (PDF)', hint: 'Google Drive', icon: '↗', top: true, run: () => window.open(RESUME.view, '_blank', 'noopener') },
     { group: 'Do', label: 'Switch light and dark', icon: '◐', top: true, run: () => document.querySelector('[data-theme-toggle]').click() },
+    { group: 'Do', label: sfx.on ? 'Sound off' : 'Sound on', icon: '♪', run: () => sfx.toggle() },
     { group: 'Do', label: 'A new palette', hint: 'reload', icon: '✳', run: () => location.reload() },
     ...ROOMS.flatMap((r) => (r.commands ? r.commands((p, o) => router.go(p, o)) : [])),
     ...SOCIALS.map((s) => ({ group: 'Elsewhere', label: s.label, icon: '↗', run: () => window.open(s.href, '_blank', 'noopener') })),

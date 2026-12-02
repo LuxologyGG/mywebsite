@@ -31,10 +31,12 @@ html.scrolled .frame { background: var(--bg); border-bottom-color: var(--line); 
 .rooms { display: flex; align-items: center; gap: 2px; }
 /* words, fixed in place: hover changes colour only, the current room gets a square */
 .rm { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; font: 500 14px/1 var(--sans); color: var(--ink-3); transition: color .12s; }
-.rm::before { content: ''; width: 5px; height: 5px; background: transparent; transition: background-color .12s; }
-.rm:hover { color: var(--ink); }
+/* the current room is underlined by a marker that slides (and stretches) between words */
+.rm:hover { color: var(--ink); animation: rm-hop .5s var(--spring); }
 .rm[aria-current='page'] { color: var(--ink); }
-.rm[aria-current='page']::before { background: var(--accent); }
+.rooms { position: relative; }
+.rm-ind { position: absolute; left: 0; top: 50%; width: 6px; height: 2px; margin-top: 11px; background: var(--accent); transform-origin: 0 50%; pointer-events: none; }
+@keyframes rm-hop { 35% { translate: 0 -3px; } 65% { translate: 0 1px; } }
 .frame-r { justify-self: end; display: flex; align-items: center; gap: 4px; }
 .fr-link { display: inline-flex; align-items: center; height: 36px; padding: 0 10px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-3); transition: color .12s; }
 .fr-link:hover { color: var(--ink); }
@@ -58,20 +60,8 @@ html.scrolled .frame { background: var(--bg); border-bottom-color: var(--line); 
 .here-pop li.you .hp-w { color: var(--accent); }
 .here-pop .hp-t { color: var(--ink); }
 
-/* ── phone bar + index sheet (shown by mobile.css) ── */
+/* ── phone tabs (shown by mobile.css) ── */
 .bar-m { display: none; }
-.index-sheet { position: fixed; inset: 0; z-index: 90; display: grid; align-content: end; gap: 6px; padding: 70px 20px calc(96px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 96%, transparent); }
-.index-sheet[hidden] { display: none; }
-.sh-k { margin-bottom: 6px; }
-.sh-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.sh-list a { display: flex; align-items: baseline; gap: 16px; min-height: 52px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
-.sh-n { width: 34px; font: 400 11px var(--mono); color: var(--ink-4); }
-.sh-l { font: 400 40px/1 var(--display-35); color: var(--ink-2); }
-.sh-list a[aria-current='page'] .sh-l { color: var(--ink); }
-.sh-list a[aria-current='page'] .sh-n { color: var(--accent); }
-.sh-foot { display: flex; gap: 10px; margin-top: 18px; }
-.sh-foot .btn { height: 48px; }
-.sh-x { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top)); width: 48px; height: 48px; }
 
 /* ── shared pieces rooms reuse ── */
 .kicker { font: 400 11px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
@@ -112,3 +102,53 @@ html.scrolled .frame { background: var(--bg); border-bottom-color: var(--line); 
 
 /* placeholder rooms (removed once every room is built) */
 .ph { max-width: var(--maxw); margin: 0 auto; padding: 18vh var(--gutter) 10vh; display: grid; gap: 18px; }
+
+/* ── v4: things you can poke ── */
+
+/* the effects overlay (ui/fx.js): bursts, confetti, the ring between rooms */
+.fx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 240; pointer-events: none; visibility: hidden; }
+.fx.on { visibility: visible; }
+
+/* the sound switch: the waves come in when it is on */
+.icon-btn.sound svg path { transform-box: fill-box; }
+.icon-btn.sound .w1, .icon-btn.sound .w2 { opacity: 0; transform-origin: 0 50%; scale: .4 .7; transition: opacity .2s, scale .45s var(--spring); }
+.icon-btn.sound.on .w1, .icon-btn.sound.on .w2 { opacity: 1; scale: 1; }
+.icon-btn.sound.on .w2 { transition-delay: .07s; }
+.icon-btn.sound .mute { transition: opacity .15s; }
+.icon-btn.sound.on .mute { opacity: 0; }
+.icon-btn.sound.on { color: var(--accent); }
+
+/* a "play" chip rooms pin next to an ASCII piece that is also a game */
+.play-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent); animation: chip-wiggle 3.4s ease-in-out infinite; cursor: pointer; }
+.play-chip::before { content: '▶'; font-size: 9px; }
+@keyframes chip-wiggle { 0%, 80%, 100% { rotate: 0deg; } 84% { rotate: -7deg; } 88% { rotate: 6deg; } 92% { rotate: -3deg; } 96% { rotate: 1deg; } }
+
+/* the arcade frame (play/shell.js) */
+.gs { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+.gs[hidden] { display: none; }
+.gs[data-state='card'], .gs[data-state='over'], .gs[data-state='pause'] { pointer-events: auto; background: color-mix(in srgb, var(--bg) 40%, transparent); cursor: pointer; }
+.gs-hud { position: absolute; left: 14px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.gs[data-state='count'] .gs-hud, .gs[data-state='play'] .gs-hud, .gs[data-state='pause'] .gs-hud { opacity: 1; }
+.gs-x { pointer-events: auto; width: 44px; height: 44px; background: var(--bg-2); border: 1px solid var(--line-2); }
+.gs-sc { display: flex; align-items: baseline; gap: 12px; }
+.gs-n { display: inline-block; font: 400 44px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 0 70%; }
+.gs-b { font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.gs-card { display: none; justify-items: center; gap: 8px; max-width: min(360px, calc(100% - 32px)); padding: 22px 26px 20px; text-align: center; border-radius: var(--r-l); background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: var(--shadow); cursor: default; }
+.gs[data-state='card'] .gs-card, .gs[data-state='over'] .gs-card { display: grid; }
+.gs-card.gs-in { animation: gs-in .55s var(--spring); }
+@keyframes gs-in { from { opacity: 0; scale: .84; translate: 0 12px; } }
+.gs-k { margin: 0; }
+.gs-t { margin: 0; font: 400 44px/1 var(--display-35); color: var(--ink); }
+.gs-l { margin: 0; max-width: 30ch; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.gs-best { margin: 2px 0 8px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.gs-row { display: flex; gap: 8px; }
+.gs-row .btn { height: 44px; }
+.gs-count { font: 400 88px/1 var(--mono); color: var(--accent); pointer-events: none; text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 40%, transparent); }
+.gs-count.gs-tick { animation: gs-tick .42s var(--spring); }
+@keyframes gs-tick { from { scale: 1.7; opacity: 0; } }
+.gs[data-state='pause'] .gs-count { font-size: 22px; color: var(--ink-2); text-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rm:hover, .play-chip { animation: none; }
+  .gs-card.gs-in, .gs-count.gs-tick { animation-duration: .01s; }
+}
