@@ -65,10 +65,14 @@ html[data-palette='coral'][data-theme='light'] { --bg: #efe7e9; --bg-2: #e5dcdf;
   --line: color-mix(in srgb, var(--ink) 9%, transparent);
   --line-2: color-mix(in srgb, var(--ink) 16%, transparent);
   --line-3: color-mix(in srgb, var(--ink) 28%, transparent);
-  /* "glass" is a solid tint now: blurring a backdrop that redraws every frame was the main source of jank */
-  --glass: color-mix(in srgb, var(--bg) 88%, transparent);
-  --glass-2: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  /* glass: frosted panels and bars. The blur stays on panels and bars; a full-screen blur over a
+   * canvas that redraws every frame was the old jank, so scrims are a plain tint */
+  --glass: color-mix(in srgb, var(--bg-2) 60%, transparent);
+  --glass-2: color-mix(in srgb, var(--bg-2) 72%, transparent);
   --glass-hi: color-mix(in srgb, var(--ink) 7%, transparent);
+  --glass-line: color-mix(in srgb, var(--ink) 13%, transparent);
+  --glass-edge: color-mix(in srgb, #fff 9%, transparent);
+  --glass-blur: blur(18px) saturate(1.5);
   --wash: color-mix(in srgb, var(--ink) 6%, transparent);
   --accent-dim: color-mix(in srgb, var(--accent) 14%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 42%, transparent);
@@ -76,7 +80,10 @@ html[data-palette='coral'][data-theme='light'] { --bg: #efe7e9; --bg-2: #e5dcdf;
   /* old names, still used by the tools page and the algae paper */
   --hb: var(--accent); --hb-2: var(--accent); --hb-dim: var(--accent-dim);
 }
-html[data-theme='light'] { --shadow: 0 24px 60px rgba(40, 38, 30, 0.14); }
+html[data-theme='light'] { --shadow: 0 24px 60px rgba(40, 38, 30, 0.14); --glass: color-mix(in srgb, var(--lit) 56%, transparent); --glass-2: color-mix(in srgb, var(--lit) 70%, transparent); --glass-edge: color-mix(in srgb, #fff 70%, transparent); }
+/* no backdrop blur to be had (or less transparency asked for): the same panels, solid */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass: color-mix(in srgb, var(--bg-2) 94%, transparent); --glass-2: var(--bg-2); } }
+@media (prefers-reduced-transparency: reduce) { :root { --glass: var(--bg-2); --glass-2: var(--bg-2); --glass-blur: none; } }
 
 /* ── reset ── */
 *, *::before, *::after { box-sizing: border-box; }
@@ -109,14 +116,21 @@ h1, h2, h3, h4 { margin: 0; font-weight: 400; color: var(--ink); }
 .vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 90% at 50% 46%, transparent 55%, rgba(0, 0, 0, .5) 100%); }
 html[data-theme='light'] .vignette { background: radial-gradient(120% 90% at 50% 46%, transparent 62%, rgba(60, 55, 40, .1) 100%); }
 
-/* ── glass: a solid tint with a hairline and a lit top edge, never a live blur ── */
+/* ── glass: frosted, a hairline and a lit top edge. Panels and bars only, never a full-screen blur ── */
 .glass {
   position: relative;
-  background: linear-gradient(180deg, var(--glass-hi), transparent 40%), var(--glass);
-  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, var(--glass-hi), transparent 42%), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line);
   border-radius: var(--r);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), var(--shadow);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow);
 }
+
+/* a game's way in for a keyboard: unseen until a keyboard lands on it (a pointer starts a game by
+   poking the drawing itself, so there are no play buttons on the page) */
+.play-key { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.play-key:focus-visible { width: auto; height: 36px; overflow: visible; clip-path: none; z-index: 30; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); }
+.play-key:focus-visible::before { content: '▶'; font-size: 9px; }
 
 /* ── type ── */
 .eyebrow { font: 500 11px/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); }
@@ -171,7 +185,7 @@ textarea.inp { height: auto; padding: 12px 16px; resize: vertical; }
 .inp::placeholder { color: var(--ink-4); }
 
 /* ── toast ── */
-.toast { position: fixed; left: 50%; bottom: 28px; z-index: 300; transform: translate(-50%, 20px); opacity: 0; padding: 11px 16px; border-radius: 999px; font: 500 11px var(--mono); color: var(--ink); pointer-events: none; transition: opacity .35s var(--ease), transform .5s var(--spring); }
+.toast { position: fixed; left: 50%; bottom: 28px; z-index: 300; transform: translate(-50%, 20px); opacity: 0; padding: 11px 16px; border-radius: 999px; font: 500 11px var(--mono); color: var(--ink); pointer-events: none; background: var(--glass-2); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow); transition: opacity .35s var(--ease), transform .5s var(--spring); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ── command palette (Ctrl/Cmd+K or /; no visible button) ── */

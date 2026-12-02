@@ -40,6 +40,8 @@ const API_EXACT = {
   "/api/stats": "room",
   "/api/guestbook": "room",
   "/api/react": "room",
+  "/api/scores": "room",
+  "/api/scores/start": "room",
   "/api/live": "room",
 };
 
@@ -72,6 +74,7 @@ export function routeFor(pathname) {
   if (pathname === "/api" || pathname.startsWith("/api/")) {
     if (API_EXACT[pathname]) return { kind: "api", api: API_EXACT[pathname] };
     if (/^\/api\/guestbook\/[^/]+$/.test(pathname)) return { kind: "api", api: "room" };
+    if (/^\/api\/scores\/[^/]+$/.test(pathname)) return { kind: "api", api: "room" };
     for (const [prefix, api] of API_PREFIXES) {
       if (pathname.startsWith(prefix)) return { kind: "api", api };
     }

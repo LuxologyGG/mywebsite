@@ -2,8 +2,8 @@ import { json, preflight, liveJsonHeaders, isAllowedOrigin } from "../lib/http.j
 import { roomRequest } from "../lib/visitor.js";
 
 /**
- * Forwards /api/hit, /api/stats, /api/guestbook[/:id], /api/react and
- * /api/live to the single SiteRoom Durable Object.
+ * Forwards /api/hit, /api/stats, /api/guestbook[/:id], /api/react,
+ * /api/scores[/start|/:id] and /api/live to the single SiteRoom Durable Object.
  *
  * The Worker answers preflights itself (no DO wake-up), refuses cross-site
  * writes and socket upgrades, strips client-supplied x-site-* headers and adds

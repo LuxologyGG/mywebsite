@@ -6,8 +6,9 @@
  *
  * Point at a title and its dots ink in, and its first line comes up in the
  * margin beside the essay's mark. The mark is a toy (writing/emblem.js): its
- * glyphs shy away from the pointer and scatter when poked. Click it, or its
- * ▶ play chip, and the page folds into a paper plane (writing/plane.js). On
+ * glyphs shy away from the pointer and scatter when poked. Click it and the
+ * page folds into a paper plane (writing/plane.js); there is no play button
+ * (a keyboard has a play key, unseen until focused). On
  * a phone the note opens under its title (a second tap opens the essay) and
  * a parked plane by the title is the way into the game.
  *
@@ -58,15 +59,15 @@ export default {
     const jumpN = h('span', { class: 'wr-jump-n', text: '' });
     const jump = h('a', { class: 'wr-jump', href: '/writing#papers' }, h('span', { text: 'papers' }), jumpN, h('span', { class: 'wr-jump-a', 'aria-hidden': 'true', text: '↓' }));
     const headEmb = h('div', { class: 'wr-emb wr-emb-head' });
-    const headChip = h('button', { type: 'button', class: 'play-chip wr-chip', 'aria-label': 'Play paper plane' }, 'play');
+    const headChip = h('button', { type: 'button', class: 'play-key wr-key', 'aria-label': 'Play paper plane' }, 'paper plane');
     const headToy = h('div', { class: 'wr-toy wr-toy-head' }, headEmb, headChip);
     const head = h('header', { class: 'wr-head' },
       h('div', { class: 'wr-top' }, plate('Writing', { className: 'wr-plate' }), headToy),
       h('div', { class: 'wr-bar' }, filterEl, jump));
 
-    /* ── the margin: the mark (a toy), its play chip, and one note per essay, shown one at a time ── */
+    /* ── the margin: the mark (a toy that is the game's way in), and one note per essay, shown one at a time ── */
     const marginEmb = h('div', { class: 'wr-emb' });
-    const marginChip = h('button', { type: 'button', class: 'play-chip wr-chip', 'aria-label': 'Play paper plane' }, 'play');
+    const marginChip = h('button', { type: 'button', class: 'play-key wr-key', 'aria-label': 'Play paper plane' }, 'paper plane');
     const notesEl = h('div', { class: 'wr-notes', 'aria-hidden': 'true' });
     const note = h('div', { class: 'wr-note' }, h('div', { class: 'wr-toy' }, marginEmb, h('span', { class: 'wr-chip-at' }, marginChip)), notesEl);
     const margin = h('aside', { class: 'wr-margin', 'aria-label': 'Margin' }, note);
@@ -166,7 +167,7 @@ export default {
     function openInline(li, p) {
       closeInline();
       const emb = h('div', { class: 'wr-emb' });
-      const chip = h('button', { type: 'button', class: 'play-chip wr-chip', 'aria-label': 'Play paper plane' }, 'play');
+      const chip = h('button', { type: 'button', class: 'play-key wr-key', 'aria-label': 'Play paper plane' }, 'paper plane');
       const link = p.url ? h('a', { class: 'wr-read', href: p.url, target: isExternal(p.url) ? '_blank' : null, rel: 'noopener' }, 'read', h('span', { 'aria-hidden': 'true', text: ' ↗' })) : h('span', { class: 'wr-soon', text: 'not online yet' });
       const box = h('div', { class: 'wr-inl' }, h('div', { class: 'wr-inl-in' },
         h('div', { class: 'wr-toy' }, emb, h('span', { class: 'wr-chip-at' }, chip)),

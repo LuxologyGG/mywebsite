@@ -103,6 +103,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
   let cols = 0, viewRows = 0, W0 = 0, A = 0, cx0 = 0, cellW = 7, cellH = 11, dpr = 1;
   let stack = [], slider = null, parts = [], rings = [];
   let phase = 'attract', clock = 0, fallAt = 0, streak = 0, missed = 0, markF = 0, markAt = -9;
+  let fresh = false; // a round was asked for: the next frame lays a clean tower and sets the slider off
   let camY = 0, shake = 0, shakeV = 0, openAt = -1, offAt = -1;
   let lastT = 0; // when the slider last moved, for drops between frames
   let worldKey = '', calm = 0, overDirty = false, tr = { w: '', s: '', g: '', f: '' }, orgY = 0, flashAt = -9, flashFloor = -1, flashAnim = null;
@@ -267,10 +268,9 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     clock += dt;
     const still = reduced();
     const st = game?.state;
-    // the countdown starts a new round: a clean tower to look at while it counts
-    if (st === 'count' && phase !== 'count') { phase = 'count'; reset(); }
-    if (st === 'play' && phase === 'count') { phase = 'play'; slider.born = clock; }
-    const moving = slider && (phase === 'play' || phase === 'attract') && (st === 'play' || st === 'card');
+    // a round starts (the first poke, or going again from the result): a clean tower, the slider off
+    if (fresh && cols && st === 'play') { fresh = false; reset(); phase = 'play'; slider.born = clock; }
+    const moving = slider && (phase === 'play' || phase === 'attract') && st === 'play';
     if (moving) {
       const v = speed(floors()) * slider.dir * (phase === 'attract' ? 0.45 : 1);
       let c = slider.c + v * dt;
@@ -571,7 +571,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       title: 'tower',
       how: 'stack the builds. tap, click or space to drop.',
       unit: 'floors',
-      onStart() { /* the countdown already reset the tower (see advance) */ },
+      onStart() { fresh = true; /* the next frame resets the tower (see advance), after the layout */ },
       onStop() { powerOff(); },
       onResume() { lastT = performance.now(); },
     });
@@ -607,7 +607,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
   }
 
   function onDown(ev) {
-    if (ev.button > 0 || ev.target.closest?.('.gs-x, .gs-card')) return;
+    if (ev.button > 0 || ev.target.closest?.('.gs-x, .gs-res')) return;
     if (game.state === 'play') { ev.preventDefault(); drop(); }
   }
   function onKey(ev) {
@@ -622,7 +622,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       return;
     }
     // nothing scrolls the page while the arcade is up
-    if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(k) && !ev.target.closest?.('button, a')) ev.preventDefault();
+    if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(k) && !ev.target.closest?.('button, a, input, textarea, select, [contenteditable]')) ev.preventDefault();
     if (k === 'ArrowLeft' || k === 'ArrowRight') ev.stopPropagation();
   }
 

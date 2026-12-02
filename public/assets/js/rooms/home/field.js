@@ -5,11 +5,11 @@
  *  - it wanders, and it notices you: it turns and leans toward the pointer,
  *    comes over to sniff it if you hold still, and scoots off with a "!" if
  *    you rush at it
- *  - stroke it slowly and it gets happy: hearts, a wiggle, a purr (sound on)
+ *  - stroke it slowly and it gets worked up: sparks, a wiggle, a purr (sound on)
  *  - grab it and throw it: it hangs off your hand on a spring, flies off
  *    with your velocity, squashes against the edges of the screen and the
  *    field ripples where it lands
- *  - a plain click (no drag) asks for its game (onPlay)
+ *  - a plain click (no drag) starts its game (onPlay, with the click)
  *
  * A game takes the body over with setController(); null hands it back. The
  * physics run in CSS pixels; drawing converts to world units (cell widths).
@@ -62,7 +62,7 @@ export function petScene(topic, hooks = {}) {
   let mode = 'roam'; // roam | grab | fling
   let armed = null, justDragged = 0, hovered = false; // justDragged: when the last grab ended (ms)
   let near = 0, curious = 0, startle = 0, startleCD = 0, noticed = 0;
-  let pet = 0, happy = 0, heartT = 0, purrT = 0, wig = 0;
+  let pet = 0, happy = 0, sparkT = 0, purrT = 0, wig = 0;
 
   const now = () => performance.now() / 1000;
   const toWorld = (x) => x / cw; // world units are cell widths on both axes
@@ -200,10 +200,10 @@ export function petScene(topic, hooks = {}) {
     pet = Math.max(0, pet - dt * (stroke ? 0.12 : 0.55));
     happy = mix(happy, pet > 0.7 ? 1 : 0, 1 - Math.exp(-dt * (pet > 0.7 ? 6 : 1.6)));
     if (happy > 0.5 && stroke) {
-      heartT -= dt; purrT -= dt;
-      if (heartT <= 0) {
-        heartT = 0.14 + Math.random() * 0.1;
-        fx.burst(ptr.x, ptr.y - 8, { n: 2, chars: '♥♥♥✦', color: 'accent', speed: 80, grav: -190, size: Math.random() < 0.55 ? 22 : 11 });
+      sparkT -= dt; purrT -= dt;
+      if (sparkT <= 0) {
+        sparkT = 0.14 + Math.random() * 0.1;
+        fx.burst(ptr.x, ptr.y - 8, { n: 2, chars: '+·✦*', color: Math.random() < 0.5 ? 'accent' : 'ink', speed: 80, grav: -190, size: Math.random() < 0.3 ? 22 : 11 });
       }
       if (purrT <= 0 && sfx.on) { purrT = 0.055; sfx.play('flap', { pitch: 0.16 + Math.random() * 0.03, gain: 0.55 }); }
       wig = Math.min(1, wig + dt * 3);
@@ -258,7 +258,7 @@ export function petScene(topic, hooks = {}) {
   /* is this event on the bare field (not a control, the portrait, a panel)? */
   const onField = (ev) => {
     const t = ev.target;
-    return !!t?.closest?.('.h-room') && !t.closest('a, button, input, textarea, .h-face, .h-story, .gs-card, .gs-hud');
+    return !!t?.closest?.('.h-room') && !t.closest('a, button, input, textarea, .h-face, .h-story, .h-now, .h-take, .gs-res, .gs-hud');
   };
   const onPet = (x, y) => {
     if (!st) return false;
@@ -476,9 +476,8 @@ export function petScene(topic, hooks = {}) {
       if (performance.now() - justDragged < 350) { justDragged = 0; return true; }
       if (ctrl) return true; // the game reads its own taps on pointerdown
       if (onPet(e.clientX, e.clientY)) {
-        body.vy -= 60;
         sq.ux = 0; sq.uy = 1; sq.v += reduced() ? 0 : 2.2;
-        hooks.onPlay?.();
+        hooks.onPlay?.(e);
         return true;
       }
       if (hooks.onTap?.(e.clientX, e.clientY, e)) return true;

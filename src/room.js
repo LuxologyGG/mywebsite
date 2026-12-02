@@ -42,6 +42,17 @@ import {
   COMMENT_WINDOW_MS,
 } from "./lib/ratelimit.js";
 import {
+  BOARD_SIZE,
+  KEEP,
+  PER_NETWORK,
+  TICKET_TTL_MS,
+  isGame,
+  checkScore,
+  checkName,
+  plausible,
+  presentableName,
+} from "./lib/scores.js";
+import {
   parseClientMessage,
   publicPeer,
   validTz,
@@ -76,6 +87,24 @@ const SCHEMA = [
   // Last hit per (visitor, page), for the 30-minute view cooldown. Kept in SQL
   // because hibernation evicts in-memory state within seconds.
   `CREATE TABLE IF NOT EXISTS cooldown (h TEXT NOT NULL, page TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (h, page))`,
+  // Leaderboards: one row per (game, visitor), their best under the name they last left.
+  `CREATE TABLE IF NOT EXISTS scores (
+     game TEXT NOT NULL,
+     h TEXT NOT NULL,
+     name TEXT NOT NULL,
+     score INTEGER NOT NULL,
+     created INTEGER NOT NULL,
+     region TEXT,
+     hidden INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (game, h)
+   )`,
+  `CREATE INDEX IF NOT EXISTS scores_by_game ON scores (game, hidden, score DESC, created)`,
+  // A round's ticket: a score can be posted once per ticket, and only if the round lasted long enough.
+  `CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, game TEXT NOT NULL, h TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS tickets_by_time ON tickets (at)`,
+  // Rate limits that must outlive hibernation (the in-memory limiters reset whenever the object sleeps).
+  `CREATE TABLE IF NOT EXISTS limits (kind TEXT NOT NULL, h TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS limits_by_key ON limits (kind, h, at)`,
 ];
 
 export class SiteRoom {
@@ -84,6 +113,8 @@ export class SiteRoom {
     this.env = env || {};
     this.sql = ctx.storage.sql;
     for (const statement of SCHEMA) this.sql.exec(statement);
+    // a board row remembers its network, so one IP cannot hold every place (added after the table was)
+    try { this.sql.exec("ALTER TABLE scores ADD COLUMN ip TEXT"); } catch { /* already there */ }
 
     this.salt = null;
     this.prunedAt = 0;
@@ -129,6 +160,19 @@ export class SiteRoom {
       }
       const one = path.match(/^\/api\/guestbook\/([^/]+)$/);
       if (one) return method === "DELETE" ? await this.hideComment(request, one[1]) : notAllowed("DELETE");
+      if (path === "/api/scores") {
+        if (method === "GET") {
+          const b = await this.board(url.searchParams.get("game"), visitor, url.searchParams.get("pid"));
+          return json(b, b.error ? 400 : 200);
+        }
+        if (method === "POST") return await this.postScore(request, visitor);
+        return notAllowed("GET, POST");
+      }
+      if (path === "/api/scores/start") {
+        return method === "POST" ? await this.startRound(request, visitor) : notAllowed("POST");
+      }
+      const row = path.match(/^\/api\/scores\/([^/]+)$/);
+      if (row) return method === "DELETE" ? await this.hideScore(request, row[1]) : notAllowed("DELETE");
       if (path === "/api/react") {
         if (method === "GET") {
           return json({ reactions: this.reactions(), mine: this.mine(await this.hash(visitor)) });
@@ -243,6 +287,8 @@ export class SiteRoom {
     this.prunedAt = now;
     this.sql.exec("DELETE FROM uniques WHERE day < ?", isoDay(now - UNIQUES_KEEP_DAYS * DAY_MS));
     this.sql.exec("DELETE FROM cooldown WHERE at < ?", now - VIEW_COOLDOWN_MS);
+    this.sql.exec("DELETE FROM tickets WHERE at < ?", now - TICKET_TTL_MS);
+    this.sql.exec("DELETE FROM limits WHERE at < ?", now - 60 * 60 * 1000);
     this.sql.exec(
       "INSERT INTO meta (key, value) VALUES ('pruned_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
       String(now)
@@ -327,6 +373,143 @@ export class SiteRoom {
       });
       this.broadcast({ t: "hide", id });
     }
+    return new Response(null, { status: 204 });
+  }
+
+  // ---------------------------------------------------------- leaderboards
+
+  /** A sliding-window limit kept in SQL, so it holds across hibernation. */
+  takeLimit(kind, key, max, windowMs, now) {
+    const n = this.sql.exec("SELECT COUNT(*) AS n FROM limits WHERE kind = ? AND h = ? AND at > ?", kind, key, now - windowMs).toArray()[0]?.n ?? 0;
+    if (n >= max) return false;
+    this.sql.exec("INSERT INTO limits (kind, h, at) VALUES (?, ?, ?)", kind, key, now);
+    return true;
+  }
+
+  /**
+   * Who a score belongs to: the player id the browser keeps (so people sharing a network, a campus
+   * or a house, each keep their own row), hashed with the salt; without one, the visitor's hash.
+   * Rate limits stay on the visitor's hash, so new ids buy nothing.
+   */
+  async player(visitor, pid) {
+    if (typeof pid === "string" && /^[a-f0-9]{16,64}$/.test(pid)) return sha256Hex(`pid:${pid}:${this.saltValue()}`);
+    return this.hash(visitor);
+  }
+
+  /** A round begins: a ticket its score can be posted with, once. */
+  async startRound(request, visitor) {
+    const body = await readJson(request);
+    if (!body.ok) return json({ error: body.error }, body.status);
+    const game = body.value?.game;
+    if (!isGame(game)) return json({ error: "unknown game" }, 400);
+    const ticket = crypto.randomUUID();
+    if (isBot(visitor.ua)) return json({ ticket }); // a ticket nothing will honour
+    const now = Date.now();
+    if (!this.takeLimit("ticket", await this.hash(visitor), 600, 60 * 60 * 1000, now)) return json({ error: "slow down" }, 429, { "retry-after": "60" });
+    const who = await this.player(visitor, body.value?.pid);
+    this.sql.exec("INSERT INTO tickets (id, game, h, at) VALUES (?, ?, ?, ?)", ticket, game, who, now);
+    this.maybePrune(now);
+    return json({ ticket });
+  }
+
+  /** A score with its round's ticket, and a name for the board. */
+  async postScore(request, visitor) {
+    const body = await readJson(request);
+    if (!body.ok) return json({ error: body.error }, body.status);
+    const { game, ticket, score, name: rawName, pid } = body.value || {};
+    const okScore = checkScore(game, score);
+    if (!okScore.ok) return json({ error: okScore.error }, okScore.status);
+    const okName = checkName(rawName);
+    if (!okName.ok) return json({ error: okName.error }, okName.status);
+    if (isBot(visitor.ua)) return json(await this.board(game, null), 201);
+
+    const now = Date.now();
+    const ip = await this.hash(visitor);
+    if (!this.takeLimit("score", ip, 60, 10 * 60 * 1000, now)) return json({ error: "slow down" }, 429, { "retry-after": "60" });
+    const h = await this.player(visitor, pid);
+    const t = typeof ticket === "string" && ticket.length <= 64
+      ? this.sql.exec("SELECT game, h, at FROM tickets WHERE id = ?", ticket).toArray()[0]
+      : null;
+    if (!t || t.game !== game || t.h !== h) return json({ error: "that round has no ticket" }, 400);
+    if (now - t.at > TICKET_TTL_MS) {
+      this.sql.exec("DELETE FROM tickets WHERE id = ?", ticket);
+      return json({ error: "that round is too old" }, 400);
+    }
+    if (!plausible(game, score, t.at, now)) {
+      this.sql.exec("DELETE FROM tickets WHERE id = ?", ticket);
+      return json({ error: "that was quicker than the game allows" }, 400);
+    }
+
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM tickets WHERE id = ?", ticket);
+      this.sql.exec(
+        `INSERT INTO scores (game, h, name, score, created, region, ip) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (game, h) DO UPDATE SET
+           name = excluded.name,
+           created = CASE WHEN excluded.score > scores.score THEN excluded.created ELSE scores.created END,
+           score = MAX(scores.score, excluded.score),
+           region = excluded.region,
+           ip = excluded.ip`,
+        game,
+        h,
+        okName.name,
+        score,
+        now,
+        regionLabel(visitor),
+        ip
+      );
+      // one network holds at most PER_NETWORK places on a board: its lowest rows go first
+      this.sql.exec(
+        `DELETE FROM scores WHERE game = ? AND ip = ? AND hidden = 0 AND h NOT IN
+           (SELECT h FROM scores WHERE game = ? AND ip = ? AND hidden = 0 ORDER BY score DESC, created ASC LIMIT ?)`,
+        game,
+        ip,
+        game,
+        ip,
+        PER_NETWORK
+      );
+      // only the best KEEP shown rows per game are kept (hidden rows stay hidden, and take no place)
+      this.sql.exec(
+        `DELETE FROM scores WHERE game = ? AND hidden = 0 AND h NOT IN
+           (SELECT h FROM scores WHERE game = ? AND hidden = 0 ORDER BY score DESC, created ASC LIMIT ?)`,
+        game,
+        game,
+        KEEP
+      );
+    });
+    return json(await this.board(game, visitor, pid), 201);
+  }
+
+  /** A game's board: the best BOARD_SIZE (names re-screened), and where the asking visitor stands. */
+  async board(game, visitor, pid) {
+    if (!isGame(game)) return { error: "unknown game", top: [] };
+    const h = visitor ? await this.player(visitor, pid) : null;
+    const rows = this.sql
+      .exec(
+        "SELECT rowid AS id, h, name, score, created FROM scores WHERE game = ? AND hidden = 0 ORDER BY score DESC, created ASC",
+        game
+      )
+      .toArray()
+      .filter((r) => presentableName(r.name));
+    // (a board shows names and scores only: no regions or times of players)
+    const top = rows.slice(0, BOARD_SIZE).map((r, i) => ({
+      id: r.id,
+      rank: i + 1,
+      name: r.name,
+      score: r.score,
+      you: !!h && r.h === h,
+    }));
+    const at = h ? rows.findIndex((r) => r.h === h) : -1;
+    const you = at >= 0 ? { rank: at + 1, score: rows[at].score, name: rows[at].name } : null;
+    return { game, size: BOARD_SIZE, top, you };
+  }
+
+  async hideScore(request, rawId) {
+    if (!(await this.isAdmin(request))) {
+      return json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+    }
+    if (!/^\d{1,15}$/.test(rawId)) return json({ error: "invalid id" }, 400);
+    this.sql.exec("UPDATE scores SET hidden = 1 WHERE rowid = ?", Number(rawId));
     return new Response(null, { status: 204 });
   }
 
