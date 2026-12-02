@@ -2,8 +2,6 @@
  * interactions.js: small things with no buttons.
  *
  *  - leave the tab and it dozes off (title and favicon); come back and it wakes
- *  - sit still and the chrome fades; sit still longer and the stage dims to sleep
- *  - type a room's name anywhere to go there
  *  - up up down down left right left right b a: the palettes cycle, then settle
  *  - after midnight your time, a quiet "still up?"
  *  - a note in the console for the curious
@@ -13,7 +11,7 @@ import { toast, reduced } from '../core/util.js';
 import { PALETTES, syncEngineTheme, setFavicon } from '../theme/palettes.js';
 import { live } from '../data/live.js';
 
-export function initInteractions({ rooms, router, stage }) {
+export function initInteractions({ router }) {
   const root = document.documentElement;
 
   // ── tab away ──
@@ -32,32 +30,13 @@ export function initInteractions({ rooms, router, stage }) {
   });
   live.on((type) => { if (type === 'join' && document.hidden) setFavicon({ ping: true }); });
 
-  // ── idle: fade, then sleep ──
-  let idleT = 0, sleepT = 0;
-  const poke = () => {
-    if (root.classList.contains('asleep')) stage.setSleep(false);
-    root.classList.remove('idle', 'asleep');
-    clearTimeout(idleT); clearTimeout(sleepT);
-    idleT = setTimeout(() => root.classList.add('idle'), 7000);
-    sleepT = setTimeout(() => { root.classList.add('asleep'); stage.setSleep(true); }, 60000);
-  };
-  ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, poke, { passive: true }));
-  poke();
-
   // ── words and codes ──
   const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
-  let seq = [], typed = '', typedAt = 0;
-  const words = rooms.filter((r) => r.label.length >= 4).map((r) => [r.label, r.path]);
+  let seq = [];
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
     seq = [...seq, e.key].slice(-KONAMI.length);
-    if (KONAMI.every((k, i) => (seq[i] || '').toLowerCase() === k.toLowerCase())) { seq = []; party(); return; }
-    if (!/^[a-z]$/i.test(e.key)) return;
-    const now = performance.now();
-    typed = ((now - typedAt > 1600 ? '' : typed) + e.key.toLowerCase()).slice(-16);
-    typedAt = now;
-    const hit = words.find(([w]) => typed.endsWith(w));
-    if (hit && hit[1] !== router.current?.path) { typed = ''; router.go(hit[1]); }
+    if (KONAMI.every((k, i) => (seq[i] || '').toLowerCase() === k.toLowerCase())) { seq = []; party(); }
   });
 
   function party() {
@@ -87,5 +66,5 @@ export function initInteractions({ rooms, router, stage }) {
 
   // ── for the curious ──
   const css = 'font-family: ui-monospace, Menlo, monospace; color: #888';
-  console.log('%c\n   ·  ·  ·\n  · camr.one ·\n   ·  ·  ·\n\n  every room is a plate. try typing a room\'s name,\n  or ↑ ↑ ↓ ↓ ← → ← → b a.\n  built by hand, no frameworks.  camron@camr.one\n', css);
+  console.log('%c\n   ·  ·  ·\n  · camr.one ·\n   ·  ·  ·\n\n  seven rooms, one name carried between them.\n  1-7 to jump, ⌘K for everything, ↑ ↑ ↓ ↓ ← → ← → b a for luck.\n  built by hand, no frameworks.  camron@camr.one\n', css);
 }

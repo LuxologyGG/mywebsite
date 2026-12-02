@@ -52,7 +52,7 @@ export function pathPainter(paths, viewBox, aspect, inner = 'translate(0,1254) s
 }
 
 /* Painter for a line of type, fitted to the canvas (left, right or centre aligned). */
-export function textPainter(text, aspect, { family = '"Instrument Serif", Georgia, serif', italic = false, weight = 400, align = 'center', fill = 1, stroke = 0 } = {}) {
+export function textPainter(text, aspect, { family = '"Redaction 35", "Redaction", Georgia, serif', italic = false, weight = 400, align = 'center', fill = 1, stroke = 0 } = {}) {
   return (g, W, H) => {
     const font = (px) => `${italic ? 'italic ' : ''}${weight} ${px}px ${family}`;
     g.font = font(100);

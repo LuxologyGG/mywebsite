@@ -1,0 +1,53 @@
+/* home: one subject loose on the field, the name in the corner. */
+
+.v-home { height: 100svh; min-height: 0; padding: 0; overflow: hidden; }
+.h-room { position: absolute; inset: 0; }
+
+/* the name inverts wherever the subject passes behind it */
+.h-left { position: absolute; left: var(--gutter); bottom: 7vh; display: grid; gap: 26px; max-width: min(1100px, 76vw); pointer-events: none; }
+.h-name { margin: 0; font: 400 clamp(92px, 14.6vw, 250px)/.8 var(--display-35); letter-spacing: -.012em; color: #fff; mix-blend-mode: difference; }
+.h-name span { display: block; }
+.h-name span + span { margin-left: .42em; }
+.h-name.g100 { font-family: 'Redaction 100', var(--display-35); }
+.h-name.g50 { font-family: 'Redaction 50', var(--display-35); }
+.h-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; pointer-events: auto; }
+.h-line { margin: 0; font: 400 17px/1.4 var(--sans); color: var(--ink-2); text-shadow: 0 0 6px var(--bg), 0 0 22px var(--bg); }
+.h-links { display: flex; gap: 6px; }
+.h-links a { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); font: 500 14px/1 var(--sans); color: var(--ink); transition: border-color .12s, background-color .12s, color .12s; }
+.h-links a:hover { border-color: var(--line-3); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); }
+.h-links a.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.h-links a.primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+
+/* what is on the field today */
+.h-fig { position: absolute; right: var(--gutter); bottom: 7vh; display: grid; justify-items: end; gap: 6px; text-align: right; }
+.h-fig .kicker { margin: 0; text-shadow: 0 0 6px var(--bg), 0 0 18px var(--bg); }
+.h-spec { margin: 0; font: italic 400 28px/1.1 var(--display); color: var(--ink); text-shadow: 0 0 8px var(--bg), 0 0 24px var(--bg); }
+.h-read { height: 36px; padding: 0 2px; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); transition: color .12s; }
+.h-read::after { content: ' ↗'; }
+.h-read:hover { color: var(--ink); }
+
+/* a small tag that rides with the subject while you are on it */
+.h-tag { position: fixed; left: 0; top: 0; z-index: 4; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--bg); font: 400 11px/1 var(--mono); color: var(--ink); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.h-tag.on { opacity: 1; }
+
+/* the story */
+.h-story { position: fixed; right: var(--gutter); top: calc(var(--frame-h) + 20px); z-index: 5; width: min(430px, 36vw); max-height: calc(100svh - var(--frame-h) - 40px); overflow: auto; padding: 26px 26px 22px; display: grid; gap: 12px; }
+.h-story[hidden] { display: none; }
+.h-story .kicker { margin: 0; padding-right: 40px; }
+.h-story-t { margin: 0; font: 400 40px/1 var(--display); color: var(--ink); }
+.h-story-p { margin: 0; font: 400 17px/1.6 var(--sans); color: var(--ink-2); }
+.h-story-l { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 0; font: 400 15px var(--sans); }
+.h-x { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; }
+
+@media (max-width: 760px) {
+  .h-left { top: calc(var(--frame-h) + env(safe-area-inset-top) + 3vh); bottom: auto; right: var(--gutter); max-width: none; gap: 16px; }
+  .h-name { font-size: 21vw; line-height: .82; }
+  .h-name span + span { margin-left: .3em; }
+  .h-sub { gap: 12px; }
+  .h-line { font-size: 15px; }
+  .h-links a { height: 44px; padding: 0 16px; }
+  .h-fig { left: var(--gutter); right: var(--gutter); bottom: calc(var(--bar-h) + 14px); justify-items: start; text-align: left; }
+  .h-spec { font-size: 24px; }
+  .h-read { height: 44px; }
+  .h-story { left: 10px; right: 10px; top: auto; bottom: calc(var(--bar-h) + 8px); width: auto; max-height: 62svh; }
+}

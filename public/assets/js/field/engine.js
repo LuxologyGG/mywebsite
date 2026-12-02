@@ -30,7 +30,7 @@ const MOSAIC = new Uint8Array(16);
 export const RAMP = ' .·:-=+*#%@';
 const STROKE_ASCII = ['-', '\\', '|', '/'];
 const STROKE_BOX = ['─', '╲', '│', '╱'];
-const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶';
+const EXTRA = '·•°×─│╱╲┼╳○●◊░▒▓█▀▄▲△▼▽←↑→↓¤§¶♥φ■□▪▫';
 
 export const THEMES = {
   dark: { mode: 'dark', bg: '#060606', lit: '#141412', fg: '#f2f0e9', red: '#ff4b36', grid: 0.075, shadow: '#000000' },
@@ -70,6 +70,7 @@ export function paletteFor(themeName) {
 
 /* ── glyph atlas: every glyph in every palette colour, shared between canvases ── */
 const atlasCache = new Map();
+export function resetAtlases() { atlasCache.clear(); }
 let glyphList = null;
 const glyphIndex = new Map();
 
@@ -97,12 +98,25 @@ function getAtlas(cw, ch, theme, fontFamily) {
   cv.width = list.length * cw;
   cv.height = COLORS * ch;
   const g = cv.getContext('2d');
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = `${Math.round(ch * 0.8)}px ${fontFamily}`;
-  for (let c = 0; c < COLORS; c++) {
-    g.fillStyle = pal[c];
-    for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + cw / 2, c * ch + ch * 0.54);
+  // Departure Mono is a pixel font on a 7 px advance / 11 px grid: set it at a
+  // size that lands on whole pixels and draw from integer positions so it stays crisp
+  const pixel = /Departure/.test(fontFamily);
+  if (pixel) {
+    const px = Math.min(ch, Math.round((cw * 11) / 7)); // 14 px cell -> 22 px type at 2x, exactly
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = `${px}px ${fontFamily}`;
+    const ox = Math.round((cw - px * 0.6364) / 2), base = Math.round(ch * 0.82);
+    for (let c = 0; c < COLORS; c++) {
+      g.fillStyle = pal[c];
+      for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + ox, c * ch + base);
+    }
+  } else {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${Math.round(ch * 0.8)}px ${fontFamily}`;
+    for (let c = 0; c < COLORS; c++) {
+      g.fillStyle = pal[c];
+      for (let i = 0; i < list.length; i++) g.fillText(list[i], i * cw + cw / 2, c * ch + ch * 0.54);
+    }
   }
   const atlas = { canvas: cv, pal };
   atlasCache.set(key, atlas);
@@ -134,7 +148,7 @@ export class AsciiCanvas {
     this.cellH = this.baseH;
     this.maxDpr = opts.maxDpr || 2;
     this.theme = opts.theme && THEMES[opts.theme] ? opts.theme : currentThemeName();
-    this.font = opts.font || '"Geist Mono", ui-monospace, Menlo, monospace';
+    this.font = opts.font || '"Departure Mono", ui-monospace, Menlo, monospace';
     this.ink = opts.ink || 'ascii';
     this.grid = opts.grid !== false;
     this.ripples = !!opts.ripples;
@@ -299,6 +313,11 @@ export class AsciiCanvas {
     const alphaMul = opts.alpha ?? 1;
     const isLight = this.isLight;
     const e = 0.32;
+    // anchored: pick texture by where a cell sits on the body, not on the screen, so a
+    // specimen that moves carries its texture with it instead of boiling
+    const anchored = !!opts.anchored;
+    const qx = scale / 0.9, qy = scale / (0.9 * aspect);
+    const hc = (c, r, px, py) => (anchored ? hash2(Math.floor(px * qx) + 7919, Math.floor(py * qy) - 104729) : hash2(c, r));
 
     for (let r = r0; r <= r1; r++) {
       const wy = (r + 0.5) * aspect;
@@ -334,10 +353,10 @@ export class AsciiCanvas {
           const tc = isRed ? red(tone) : grey(tone);
           if (cov < 0.5) {
             // soft edge: glyph only, density by coverage
-            const g = RAMP[clamp(Math.round(cov * 7 + hash2(c, r) * 1.5), 1, RAMP.length - 1)];
+            const g = RAMP[clamp(Math.round(cov * 7 + hc(c, r, px, py) * 1.5), 1, RAMP.length - 1)];
             this.put(i, -1, 0, gi(O.g || g), tc, cov * 1.4 * alphaMul, owner);
           } else {
-            const h = hash2(c * 7 + (s.seed | 0), r * 3);
+            const h = anchored ? hc(c, r, px + (s.seed % 13), py) : hash2(c * 7 + (s.seed | 0), r * 3);
             if (tone < 0.3 && !isRed) {
               // near-black skin stays near-black: sparse, barely-there glyphs
               const g = h > 0.66 ? '·' : h > 0.4 ? '.' : ' ';
@@ -379,7 +398,7 @@ export class AsciiCanvas {
         }
 
         if (m === M.FAINT) {
-          const ch = O.g || (hash2(c, r) > 0.5 ? '·' : '.');
+          const ch = O.g || (hc(c, r, px, py) > 0.5 ? '·' : '.');
           const tone = O.l >= 0 ? O.l : 0.45;
           this.put(i, -1, 0, gi(ch), grey(tone), 0.6 * cov * alphaMul, owner);
           continue;

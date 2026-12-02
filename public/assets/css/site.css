@@ -1,26 +1,35 @@
 /*
  * site.css: the shared system for camr.one.
- * Noir first, minimal, glass over a live ASCII stage. Every visit draws a new
+ * Noir, minimal, solid tints instead of live blur. Every visit draws a new
  * palette (data-palette on <html>, picked in the page head before first paint)
  * and the visitor picks light or dark (data-theme). Everything below reads the
  * tokens, so a palette is just a block of custom properties.
+ *
+ * Type: Redaction (MCKL, drawn from degraded court documents) for display,
+ * Schibsted Grotesk for reading, Departure Mono (a 7 px pixel grid) for data
+ * and every ASCII cell. All three are SIL OFL; licenses sit next to the files.
  */
 
-@font-face { font-family: 'Geist'; src: url('/assets/fonts/Geist-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Geist Mono'; src: url('/assets/fonts/GeistMono-Variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Geist Pixel'; src: url('/assets/fonts/GeistPixel-Square.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Instrument Serif'; src: url('/assets/fonts/InstrumentSerif-Regular.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Instrument Serif'; font-style: italic; src: url('/assets/fonts/InstrumentSerif-Italic.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Redaction 35'; src: url('/assets/fonts/Redaction_35-Regular.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Redaction'; src: url('/assets/fonts/Redaction-Regular.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Redaction'; font-style: italic; src: url('/assets/fonts/Redaction-Italic.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Redaction 100'; src: url('/assets/fonts/Redaction_100-Regular.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Redaction 50'; src: url('/assets/fonts/Redaction_50-Regular.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Schibsted Grotesk'; src: url('/assets/fonts/SchibstedGrotesk-wght.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Departure Mono'; src: url('/assets/fonts/DepartureMono-Regular.woff2') format('woff2'); font-display: swap; }
 
 /* ── tokens: hemoglobin is the default palette ── */
 :root {
   --bg: #060606; --bg-2: #0d0d0c; --lit: #141412;
   --ink: #f2f0e9; --ink-2: #c2c0b8; --ink-3: #8f8d86; --ink-4: #807f78;
   --accent: #ff4b36; --accent-ink: #0b0605;
-  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-  --sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --pixel: 'Geist Pixel', 'Geist Mono', ui-monospace, monospace;
+  --display: 'Redaction', 'Iowan Old Style', Georgia, serif;
+  --display-35: 'Redaction 35', 'Redaction', Georgia, serif;
+  --sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* older names, still read by the tools page and the algae paper */
+  --serif: var(--display);
+  --pixel: var(--mono);
   --r-s: 8px; --r: 14px; --r-l: 22px;
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -56,8 +65,9 @@ html[data-palette='coral'][data-theme='light'] { --bg: #efe7e9; --bg-2: #e5dcdf;
   --line: color-mix(in srgb, var(--ink) 9%, transparent);
   --line-2: color-mix(in srgb, var(--ink) 16%, transparent);
   --line-3: color-mix(in srgb, var(--ink) 28%, transparent);
-  --glass: color-mix(in srgb, var(--bg) 58%, transparent);
-  --glass-2: color-mix(in srgb, var(--bg-2) 70%, transparent);
+  /* "glass" is a solid tint now: blurring a backdrop that redraws every frame was the main source of jank */
+  --glass: color-mix(in srgb, var(--bg) 88%, transparent);
+  --glass-2: color-mix(in srgb, var(--bg-2) 92%, transparent);
   --glass-hi: color-mix(in srgb, var(--ink) 7%, transparent);
   --wash: color-mix(in srgb, var(--ink) 6%, transparent);
   --accent-dim: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -75,7 +85,6 @@ body {
   margin: 0; min-height: 100svh;
   background: var(--bg); color: var(--ink-2);
   font: 400 16px/1.6 var(--sans);
-  font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
   transition: background-color .6s var(--ease), color .6s var(--ease);
@@ -91,50 +100,31 @@ h1, h2, h3, h4 { margin: 0; font-weight: 400; color: var(--ink); }
 /* landmarks and headings take focus only to move the Tab order */
 [tabindex='-1']:focus { outline: none; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: fixed; left: 12px; top: -60px; z-index: 1000; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); font: 500 13px var(--mono); transition: top .25s var(--ease); }
+.skip { position: fixed; left: 12px; top: -60px; z-index: 1000; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); font: 500 11px var(--mono); transition: top .25s var(--ease); }
 .skip:focus { top: 12px; }
 
 /* ── atmosphere ── */
 .field-wrap, .stage-wrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .field-wrap canvas, .stage-wrap canvas { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
-.grain {
-  position: fixed; inset: -50%; z-index: 90; pointer-events: none; opacity: .05;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  mix-blend-mode: overlay;
-  animation: grain 1.1s steps(6) infinite;
-}
-html[data-theme='light'] .grain { mix-blend-mode: multiply; opacity: .065; }
-@keyframes grain {
-  0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); }
-  60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); }
-}
 .vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 90% at 50% 46%, transparent 55%, rgba(0, 0, 0, .5) 100%); }
 html[data-theme='light'] .vignette { background: radial-gradient(120% 90% at 50% 46%, transparent 62%, rgba(60, 55, 40, .1) 100%); }
 
-/* ── glass ── */
+/* ── glass: a solid tint with a hairline and a lit top edge, never a live blur ── */
 .glass {
   position: relative;
-  background: linear-gradient(135deg, var(--glass-hi), transparent 60%), var(--glass);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--glass-hi), transparent 40%), var(--glass);
+  border: 1px solid var(--line-2);
   border-radius: var(--r);
-  box-shadow: inset 1px 1px 0 color-mix(in srgb, #fff 9%, transparent), var(--shadow);
-}
-html[data-theme='light'] .glass { box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .7), var(--shadow); }
-/* refractive glass for small chrome, Chromium only (backdrop-filter: url()) */
-html.liquid .liquid {
-  -webkit-backdrop-filter: url(#liquid-glass) blur(5px) saturate(175%);
-  backdrop-filter: url(#liquid-glass) blur(5px) saturate(175%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), var(--shadow);
 }
 
 /* ── type ── */
 .eyebrow { font: 500 11px/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); }
 .eyebrow b { color: var(--ink); font-weight: 500; }
 .mono { font-family: var(--mono); }
-.pixel { font-family: var(--pixel); letter-spacing: .02em; }
-.serif { font-family: var(--serif); }
-.h2 { font: 400 clamp(40px, 5.6vw, 84px)/.92 var(--serif); letter-spacing: -.018em; color: var(--ink); }
+.pixel { font-family: var(--mono); }
+.serif, .display { font-family: var(--display); }
+.h2 { font: 400 clamp(40px, 5.6vw, 84px)/.92 var(--display-35); letter-spacing: -.01em; color: var(--ink); }
 .h2 em { font-style: italic; }
 .dim { color: var(--ink-3); }
 .accent { color: var(--accent); }
@@ -148,7 +138,7 @@ main { position: relative; z-index: 2; }
 .top { position: fixed; inset: 0 0 auto; height: var(--header-h); z-index: 60; display: flex; align-items: center; pointer-events: none; }
 .top-inner { position: relative; width: 100%; max-width: calc(var(--maxw) + 120px); margin: 0 auto; padding: 0 var(--gutter); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
 .top-inner > * { pointer-events: auto; }
-.brand { justify-self: start; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font: 500 13px var(--mono); letter-spacing: .02em; color: var(--ink); padding: 8px 4px; }
+.brand { justify-self: start; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font: 500 11px var(--mono); letter-spacing: .02em; color: var(--ink); padding: 8px 4px; }
 .brand .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .brand .slash { color: var(--ink-4); }
 .brand .where { color: var(--ink-3); }
@@ -173,33 +163,25 @@ main { position: relative; z-index: 2; }
 .btn:hover .arrow { transform: translate(2px, -2px); }
 .link { color: var(--ink); background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; transition: background-size .35s var(--ease); }
 .link:hover { background-size: 0 1px; background-position: 100% 100%; }
-.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); font: 500 10.5px var(--mono); color: var(--ink-3); white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); font: 500 11px var(--mono); color: var(--ink-3); white-space: nowrap; }
 .inp { width: 100%; height: 46px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-2); background: color-mix(in srgb, var(--bg) 45%, transparent); color: var(--ink); outline: 0; transition: border-color .25s; }
 .inp:focus { border-color: var(--line-3); }
 textarea.inp { height: auto; padding: 12px 16px; resize: vertical; }
 .inp::placeholder { color: var(--ink-4); }
 
-/* ── custom cursor (fine pointers only; the room sets its shape) ── */
-.cursor { position: fixed; left: 0; top: 0; z-index: 400; pointer-events: none; opacity: 0; transition: opacity .3s; color: var(--ink); }
-.cursor.on { opacity: 1; }
-.cursor .pt { position: absolute; left: 0; top: 0; will-change: transform; }
-.cursor .read { position: absolute; left: 0; top: 0; font: 500 10px var(--mono); white-space: nowrap; letter-spacing: .04em; color: var(--ink-3); will-change: transform; }
-html.has-cursor, html.has-cursor a, html.has-cursor button, html.has-cursor [role='button'] { cursor: none; }
-html.has-cursor input, html.has-cursor textarea { cursor: text; }
-
 /* ── toast ── */
-.toast { position: fixed; left: 50%; bottom: 28px; z-index: 300; transform: translate(-50%, 20px); opacity: 0; padding: 11px 16px; border-radius: 999px; font: 500 12.5px var(--mono); color: var(--ink); pointer-events: none; transition: opacity .35s var(--ease), transform .5s var(--spring); }
+.toast { position: fixed; left: 50%; bottom: 28px; z-index: 300; transform: translate(-50%, 20px); opacity: 0; padding: 11px 16px; border-radius: 999px; font: 500 11px var(--mono); color: var(--ink); pointer-events: none; transition: opacity .35s var(--ease), transform .5s var(--spring); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ── command palette (Ctrl/Cmd+K or /; no visible button) ── */
-.palette { position: fixed; inset: 0; z-index: 250; display: grid; place-items: start center; padding-top: 14vh; background: color-mix(in srgb, var(--bg) 45%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.palette { position: fixed; inset: 0; z-index: 250; display: grid; place-items: start center; padding-top: 14vh; background: color-mix(in srgb, var(--bg) 84%, transparent); }
 .palette[hidden] { display: none; }
 .palette .box { width: min(600px, calc(100vw - 24px)); border-radius: 18px; overflow: hidden; }
 .palette .in { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .palette input { flex: 1; background: none; border: 0; outline: 0; font: 400 17px var(--sans); color: var(--ink); }
 .palette input::placeholder { color: var(--ink-4); }
 .palette .list { max-height: min(56vh, 460px); overflow: auto; padding: 6px; }
-.palette .grp { font: 500 10.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-4); padding: 12px 12px 6px; }
+.palette .grp { font: 500 11px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-4); padding: 12px 12px 6px; }
 .palette .item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--ink-2); font-size: 14px; cursor: pointer; }
 .palette .item .k { margin-left: auto; font: 500 11px var(--mono); color: var(--ink-4); }
 .palette .item .ic { width: 22px; font: 500 11px var(--mono); color: var(--ink-4); text-align: center; }
@@ -211,7 +193,6 @@ html.has-cursor input, html.has-cursor textarea { cursor: text; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
-  .grain { animation: none; }
 }
 
 /* theme switch: a circle of the new theme grows from the toggle */

@@ -8,6 +8,7 @@
 const surfaces = new Set();
 let raf = 0;
 let last = 0;
+let running = false, kicked = false;
 const io = typeof IntersectionObserver !== 'undefined'
   ? new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -21,6 +22,7 @@ export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 
 function frame(now) {
   raf = 0;
+  running = true; kicked = false;
   const t = now / 1000;
   const dt = Math.min(0.05, last ? t - last : 0.016);
   last = t;
@@ -33,15 +35,20 @@ function frame(now) {
     const step = s.acc;
     s.acc = 0;
     const t0 = performance.now();
-    s.tick(t, step);
+    // one broken surface stops itself, not the loop every other surface runs on
+    try { s.tick(t, step); } catch (err) { console.error(err); s.paused = true; }
     const cost = performance.now() - t0;
     s.cost = s.cost * 0.92 + cost * 0.08;
     any = true;
   }
-  if (any && !document.hidden) raf = requestAnimationFrame(frame);
+  running = false;
+  // a tick may wake a surface (a rate change, a redraw): that only asks this loop for one more
+  // frame. It never starts a second loop beside this one.
+  if ((any || kicked) && !raf && !document.hidden) raf = requestAnimationFrame(frame);
 }
 
 export function kick() {
+  if (running) { kicked = true; return; }
   if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); }
 }
 

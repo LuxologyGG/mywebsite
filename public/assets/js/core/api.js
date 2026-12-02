@@ -33,7 +33,8 @@ export async function postJSON(url, body, { timeout = 8000 } = {}) {
   } finally { clearTimeout(timer); }
 }
 
-export const isLocalStatic = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port !== '8787';
+/* a plain static server on this machine has no API; wrangler dev (ports 8787-8799) does */
+export const isLocalStatic = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !(+location.port >= 8787 && +location.port <= 8799);
 
 /* The baked copy renders at once; the live feed (which can take a while on a
  * cold edge cache) replaces it when it lands. onLive receives the fresh data
