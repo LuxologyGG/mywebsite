@@ -7,6 +7,8 @@
  * the result: the score and your best, with confetti for a new one. The result
  * fades back to the room by itself unless you go again (a tap, Space, Enter,
  * or poking the thing again). The way out is the x, Esc, or just waiting.
+ * Every game has a leaderboard (play/board.js): the result shows it, and a
+ * score that makes it gets a box for your name.
  *
  *   const game = gameShell(host, {
  *     id: 'keepy',                       // best score key: localStorage best:<id>
@@ -36,6 +38,7 @@ import { h, reduced, fine } from '../core/util.js';
 import { fx } from '../ui/fx.js';
 import { sfx } from '../ui/sfx.js';
 import { kick } from '../ui/press.js';
+import { ticketFor, boardFor, sign, makes, savedName, saveName } from './board.js';
 
 const X_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const RESULT_MS = 5200; // how long a result stays before the room comes back by itself
@@ -48,6 +51,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   // (one floor, two floors: a plural unit loses its s at exactly one)
   const fmt = format || ((n) => { const r = Math.round(n); const u = unit && r === 1 && unit.endsWith('s') ? unit.slice(0, -1) : unit; return `${r.toLocaleString('en-US')}${u ? ` ${u}` : ''}`; });
   let state = 'idle', score = 0, best = readBest(id), opener = null, dead = false, overAt = 0, resT = 0, howT = 0;
+  let ticketP = null, top = null, boardTok = 0; // this round's ticket; the board's #1, for the HUD
   const better = (a, b) => (b == null ? true : lowerIsBetter ? a < b : a > b);
   // the result holds for a beat: the key or tap that ended a round must not start the next
   const settled = () => state !== 'over' || performance.now() - overAt > 650;
@@ -63,7 +67,13 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   const rScore = h('p', { class: 'gs-rn' });
   const rLine = h('p', { class: 'gs-rl' });
   const rHint = h('p', { class: 'gs-rh' });
-  const res = h('div', { class: 'gs-res glass', 'aria-hidden': 'true' }, rKick, rScore, rLine, rHint);
+  // the leaderboard: the top few, your row lit, and a box for your name when you make it
+  const bList = h('ol', { class: 'gs-lb', 'aria-label': `${title} leaderboard` });
+  const bInput = h('input', { type: 'text', class: 'gs-sign-in', maxlength: '16', placeholder: 'your name for the board', autocomplete: 'nickname', enterkeyhint: 'done', 'aria-label': 'Your name for the leaderboard', spellcheck: 'false' });
+  const bForm = h('form', { class: 'gs-sign', hidden: true }, bInput, h('span', { class: 'kbd', 'aria-hidden': 'true', text: '↵' }));
+  const bErr = h('p', { class: 'gs-sign-e', 'aria-live': 'polite' });
+  const bWrap = h('div', { class: 'gs-board', hidden: true }, h('p', { class: 'kicker gs-lb-h', text: 'leaderboard' }), bList, bForm, bErr);
+  const res = h('div', { class: 'gs-res glass' }, rKick, rScore, rLine, bWrap, rHint);
   const tip = h('p', { class: 'gs-how', 'aria-hidden': 'true' });
   const count = h('div', { class: 'gs-count', 'aria-hidden': 'true' });
   const said = h('p', { class: 'sr-only', 'aria-live': 'polite' });
@@ -71,7 +81,9 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   host.append(layer);
 
   const setState = (s) => { state = s; layer.dataset.state = s; };
-  const paintBest = () => { nBest.textContent = best != null ? `best ${fmt(best)}` : ''; };
+  const paintBest = () => {
+    nBest.textContent = [best != null ? `best ${fmt(best)}` : '', top && !top.you ? `#1 ${fmt(top.score)}` : ''].filter(Boolean).join(' · ');
+  };
   paintBest();
 
   function hint() {
@@ -82,9 +94,57 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     howT = setTimeout(() => tip.classList.remove('on'), 2600);
   }
 
+  /* the board: the top five, then you (if you are further down) */
+  function renderBoard(b, { flash = false } = {}) {
+    const rows = (b?.top || []).slice(0, 5);
+    const me = b?.you;
+    const li = (r) => h('li', { class: `gs-lb-r${r.you ? ' you' : ''}${r.you && flash ? ' flash' : ''}` },
+      h('span', { class: 'gs-lb-n', text: String(r.rank) }), h('span', { class: 'gs-lb-w', text: r.name }), h('b', { class: 'gs-lb-s', text: fmt(r.score) }));
+    const out = rows.map(li);
+    if (me && me.rank > rows.length) out.push(h('li', { class: 'gs-lb-gap', 'aria-hidden': 'true', text: '···' }), li({ ...me, you: true }));
+    if (!out.length) out.push(h('li', { class: 'gs-lb-gap', text: 'no one yet. be the first' }));
+    bList.replaceChildren(...out);
+    bWrap.hidden = false;
+    top = b?.top?.[0] || null;
+    paintBest();
+  }
+  async function showBoard(sc) {
+    const my = ++boardTok;
+    const b = await boardFor(id, { fresh: true });
+    if (my !== boardTok || state !== 'over' || !b) return;
+    renderBoard(b);
+    const t = await ticketP;
+    if (my !== boardTok || state !== 'over' || !t || !makes(b, sc)) return;
+    // you made it: a box for your name (on a computer it takes the keys at once; on a phone it waits for a tap)
+    bInput.value = savedName();
+    bErr.textContent = '';
+    bForm.hidden = false;
+    rKick.textContent = rKick.textContent === 'new best' ? 'new best · you made the board' : 'you made the board';
+    rHint.textContent = fine() ? 'enter to sign it, esc to leave' : 'add your name, or tap outside to go again';
+    clearTimeout(resT);
+    if (fine()) requestAnimationFrame(() => { if (!bForm.hidden && state === 'over') bInput.focus({ preventScroll: true }); });
+    else rearm();
+  }
+  // the result goes by itself, unless someone is signing the board
+  function rearm() {
+    clearTimeout(resT);
+    resT = setTimeout(() => {
+      if (state !== 'over') return;
+      if (!bForm.hidden && (document.activeElement === bInput || bInput.value.trim())) { rearm(); return; }
+      api.close();
+    }, RESULT_MS);
+  }
+  function hideBoard() {
+    boardTok++;
+    bWrap.hidden = true; bForm.hidden = true; bErr.textContent = '';
+  }
+
   /* a round: from the first poke, and again from a result */
   function begin() {
     clearTimeout(resT);
+    hideBoard();
+    ticketP = ticketFor(id);
+    boardFor(id).then((b) => { if (b && !dead) { top = b.top?.[0] || null; paintBest(); } });
     score = 0; nScore.textContent = fmt(0).replace(/\s.*$/, '');
     setState('play');
     hint();
@@ -138,9 +198,9 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       rHint.textContent = fine() ? 'click or press space to go again' : 'tap to go again';
       res.classList.remove('gs-in'); void res.offsetWidth; res.classList.add('gs-in');
       said.textContent = `${title}: ${fmt(sc)}.${fresh ? ' A new best.' : ''} Press Space to go again, or Escape to leave.`;
-      // nobody goes again: the room comes back by itself
-      clearTimeout(resT);
-      resT = setTimeout(() => { if (state === 'over') api.close(); }, RESULT_MS);
+      showBoard(sc);
+      // nobody goes again: the room comes back by itself (unless the player is signing the board)
+      rearm();
     },
     say(text, { color = 'accent' } = {}) {
       const r = host.getBoundingClientRect();
@@ -149,6 +209,8 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     close() {
       if (state === 'idle') return;
       clearTimeout(resT); clearTimeout(howT);
+      hideBoard();
+      if (document.activeElement === bInput) bInput.blur();
       setState('idle');
       layer.hidden = true;
       count.textContent = '';
@@ -169,6 +231,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       if (dead) return;
       const was = state;
       dead = true;
+      boardTok++;
       clearTimeout(resT); clearTimeout(howT);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
@@ -210,12 +273,35 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   }
 
   xBtn.addEventListener('click', () => api.close());
+  bForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = bInput.value.trim();
+    if (!name) { bErr.textContent = 'a name, please'; return; }
+    const t = await ticketP;
+    if (!t || state !== 'over') return;
+    bForm.classList.add('busy');
+    const r = await sign(id, t, score, name);
+    bForm.classList.remove('busy');
+    if (state !== 'over') return;
+    if (!r.ok) { bErr.textContent = r.error; return; }
+    saveName(name);
+    ticketP = Promise.resolve(null); // spent
+    bForm.hidden = true; bErr.textContent = '';
+    if (document.activeElement === bInput) bInput.blur();
+    renderBoard(r.board, { flash: true });
+    rKick.textContent = r.board.you ? `#${r.board.you.rank} on the board` : 'on the board';
+    rHint.textContent = fine() ? 'click or press space to go again' : 'tap to go again';
+    said.textContent = `Signed. You are number ${r.board.you?.rank ?? ''} on the ${title} leaderboard.`;
+    sfx.play('coin', { pitch: 1.2 });
+    rearm();
+  });
+  bInput.addEventListener('blur', () => { if (state === 'over' && !bForm.hidden) rearm(); });
   // a tap on the result goes again; a tap on the pause resumes
   layer.addEventListener('click', (e) => {
     // (a click on the arcade's own layer never reaches the room under it: a map that read it as a
     // click on the sea would start the game again)
     e.stopPropagation();
-    if (e.target.closest('.gs-x')) return;
+    if (e.target.closest('.gs-x, .gs-board')) return; // the board and its name box are not "go again"
     if (state === 'over' && settled()) begin();
     else if (state === 'pause') resume();
   });

@@ -4,6 +4,6 @@
     "wrangler": "^4.106.0"
   },
   "scripts": {
-    "test": "node test/profanity.test.mjs && node test/api.test.mjs && node test/guestbook.test.mjs && node test/feed.test.mjs && node test/routes.test.mjs && node --disable-warning=ExperimentalWarning test/room.test.mjs"
+    "test": "node test/profanity.test.mjs && node test/api.test.mjs && node test/guestbook.test.mjs && node test/scores.test.mjs && node test/feed.test.mjs && node test/routes.test.mjs && node --disable-warning=ExperimentalWarning test/room.test.mjs"
   }
 }
