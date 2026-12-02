@@ -1,20 +1,23 @@
 /*
  * toss.js: pin toss, the guestbook map's game.
  *
- * The map zooms to a target (Ann Arbor, or the newest note's pin) and a
- * crosshair sways over it in a slow figure eight that quickens with every
- * pin. Tap, click or press Space to throw: the pin arcs over its shadow,
- * sticks with a wobble, the land ripples, and the miss is measured on the
- * ground (the map's projection backwards, then haversine). A pin scores
- * 1000 less a quarter of the km it missed by; under 100 km is a bullseye.
- * Five pins a round, through play/shell.js like every game on the site.
+ * A click or tap anywhere on the map that is not a pin starts it at once (no
+ * start card, no countdown): the map dives to a target (Ann Arbor, or the
+ * newest note's pin) and a crosshair sways over it in a slow figure eight
+ * that quickens with every pin. Tap, click or press Space to throw (Space
+ * works wherever the focus is, bar a field or another control): the pin arcs
+ * over its shadow, sticks with a wobble, the land ripples, and the miss is
+ * measured on the ground (the map's projection backwards, then haversine). A
+ * pin scores 1000 less a quarter of the km it missed by; under 100 km is a
+ * bullseye. Five pins a round, through play/shell.js like every game here.
  *
- * The game borrows the map (map.setOverlay): while it plays the guestbook pins
- * step aside and the map runs at display rate; Esc, the x or "done" hands it
- * back, view, pins and all, exactly as it was.
+ * After five pins the shell shows the result; a tap goes again, or it fades
+ * back by itself. The game borrows the map (map.setOverlay): while it plays the
+ * guestbook pins step aside and the map runs at display rate; Esc, the x or the
+ * result fading out hands it back, view, pins and all, exactly as it was.
  */
 
-import { h, reduced } from '../../core/util.js';
+import { h, reduced, fine } from '../../core/util.js';
 import { gameShell } from '../../play/shell.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
@@ -71,7 +74,7 @@ export function createToss({ box, map, target, onOpen, onClose }) {
   let wasHot = false;
   const setHot = (v) => { if (v !== wasHot) { wasHot = v; box.toggleAttribute('data-hot', v); } };
 
-  // ── the shell: made (again) whenever the target changes, so its card names it ──
+  // ── the shell: made (again) whenever the target changes, so its hint names it ──
   function shellFor(tg) {
     if (game && label === tg.short) return game;
     game?.destroy();
@@ -79,8 +82,8 @@ export function createToss({ box, map, target, onOpen, onClose }) {
     game = gameShell(box, {
       id: 'pins',
       title: 'pin toss',
-      how: `five pins at ${tg.short}. tap when the crosshair crosses it.`,
-      unit: 'points',
+      how: `${fine() ? 'click or press space' : 'tap'} when the crosshair is on ${tg.short}`,
+      unit: 'pts', // ("points" wraps the result's big number onto two lines)
       onStart: start,
       onStop: stop,
       onPause() { if (S) { S.paused = true; map.fps = 0; } },
@@ -99,7 +102,7 @@ export function createToss({ box, map, target, onOpen, onClose }) {
     };
     fitTo();
     map.setOverlay(draw);
-    map.fps = reduced() ? 0 : 30; // the target's ping, under the start card
+    map.fps = reduced() ? 0 : 30; // the target's ping, until the round starts a moment later
     box.classList.add('playing');
     mark('ready');
   }
@@ -255,7 +258,6 @@ export function createToss({ box, map, target, onOpen, onClose }) {
     acc(tc, tr, hot ? '●' : '○', 1, 1, 1);
     const name = S.tg.short.toUpperCase();
     const nameAt = { c: tc + 3 + name.length < cols ? tc + 3 : tc - 3 - name.length, r: tr - 2 };
-    e.text(nameAt.c, nameAt.r, name, grey(0.9), 1, D, 0.9);
     const clearOf = (c, r, len) => r !== nameAt.r || c + len < nameAt.c - 1 || c > nameAt.c + name.length;
 
     // pins already thrown: head and needle; the newest, once down, with its line and distance
@@ -298,6 +300,9 @@ export function createToss({ box, map, target, onOpen, onClose }) {
       acc(pc, pr - 1, '●', 1, 1);
     }
 
+    // the target's name, over the pins' lines (they must never eat its letters)
+    e.text(nameAt.c, nameAt.r, name, grey(0.9), 1, D, 0.9);
+
     // the crosshair: four arrows pointing in at an open middle, so you can see what is under it
     if (S.phase === 'aim' && game?.state !== 'over') {
       const c = Math.floor(S.rx / cw), r = Math.floor(S.ry / ch);
@@ -311,16 +316,18 @@ export function createToss({ box, map, target, onOpen, onClose }) {
   // ── input: tap, click, or Space ──
   const onDown = (ev) => {
     if (!S || game?.state !== 'play') return;
-    if (ev.button > 0 || ev.target.closest?.('.gs-x, .gs-card, button, a')) return;
+    if (ev.button > 0 || ev.target.closest?.('.gs-x, button, a')) return;
     if (ev.cancelable) ev.preventDefault();
     toss();
   };
   const onKey = (ev) => {
     // (a Space the shell already used, to resume from a pause, is not also a throw)
     if (ev.key !== ' ' || ev.defaultPrevented || !S || game?.state !== 'play' || ev.repeat) return;
+    // a poke on the map leaves the focus where it was (often the room itself), so Space throws from
+    // anywhere but a field, the palette, or a control outside the map (its own Space is its own)
     const t = ev.target;
-    if (t !== document.body && t !== document.documentElement && !box.contains(t)) return;
-    if (t.closest?.('input, textarea, select, [contenteditable], .gs-x')) return;
+    if (t.closest?.('input, textarea, select, [contenteditable], [data-cmdk], .gs-x')) return;
+    if (!box.contains(t) && t.closest?.('button, a[href], [role="radio"], [role="button"]')) return;
     ev.preventDefault();
     toss();
   };
@@ -358,8 +365,9 @@ export function createToss({ box, map, target, onOpen, onClose }) {
   }
 
   return {
-    /* show the start card (the map dives to the target first) */
+    /* start a round: the map dives to the target and the first pin is up (on a result: again) */
     async open() {
+      if (game?.state === 'over') { game.open(); return; }
       if (dead || busy || (game && game.state !== 'idle')) return;
       busy = true;
       try {

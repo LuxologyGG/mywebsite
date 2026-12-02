@@ -4,7 +4,9 @@
  *
  * Seven rows: the town (clock and weather), me (Discord status), the record
  * on the deck, who is here with their own clocks, the counters, how to write
- * to me, and the guestbook's latest arrival. Only characters that change ever
+ * to me, and the guestbook's latest arrival with a [SIGN] that takes you to
+ * the sign form (#sign; on phones a sign tab hangs over the board too, since
+ * the row is further down there). Only characters that change ever
  * move, and when they do they flap (see now/board.js): the minute turns over
  * once a minute, a visitor joining flaps the HERE row, a new song flaps the
  * PLAYING row and flips the album tile, a new note flaps the GUESTBOOK row.
@@ -12,7 +14,8 @@
  *
  * Everything here is a toy: poke a tile and it spins and lands back, poke the
  * record and it flips over, click the sky and the weather bursts from there.
- * Below, the guestbook's map is pin toss (now/toss.js).
+ * Below, the guestbook's map is pin toss (now/toss.js): click it anywhere that
+ * is not a pin.
  */
 
 import { h, tzAbbr, nf } from '../core/util.js';
@@ -22,7 +25,7 @@ import { presence, lastfm, weather, ANN_ARBOR } from '../data/now.js';
 import { fx } from '../ui/fx.js';
 import { sfx } from '../ui/sfx.js';
 import { plate, nextRoom } from './shared.js';
-import { createBoard } from './now/board.js';
+import { createBoard, pack } from './now/board.js';
 import { createSky, BURST_GLYPHS } from './now/sky.js';
 import { createArt } from './now/art.js';
 import { mountGuestbook } from './guestbook.js';
@@ -75,7 +78,7 @@ export default {
   commands(go) {
     return [
       { group: 'Play', label: 'pin toss', hint: 'now', icon: '▶', keys: 'game map pins throw darts guestbook', run: () => (active ? active.play() : go('/now?play=pins')) },
-      { group: 'Do', label: 'Sign the guestbook', hint: 'now', icon: '▼', keys: 'guestbook note pin map say hi', run: () => (active ? active.sign() : go('/now#guestbook')) },
+      { group: 'Do', label: 'Sign the guestbook', hint: 'now', icon: '▼', keys: 'guestbook note pin map say hi', run: () => (active ? active.sign() : go('/now#sign')) },
       { group: 'Do', label: 'Read the guestbook', hint: 'now', icon: '▤', keys: 'guestbook notes map pins', run: () => (active ? active.book() : go('/now#guestbook')) },
     ];
   },
@@ -106,8 +109,11 @@ export default {
     const sky = h('div', { class: 'nw-sky', 'aria-hidden': 'true' });
     const so = h('nav', { class: 'nw-so', 'aria-label': 'Elsewhere' },
       ...SOCIALS.map((s) => h('a', { href: s.href, target: '_blank', rel: 'noopener' }, s.label)));
-    // below the fold there is more: a small way down to it
-    const down = h('a', { class: 'nw-down', href: '#guestbook' }, h('span', { text: 'the guestbook' }), h('i', { 'aria-hidden': 'true', text: '↓' }));
+    // below the fold there is more: a small way down to it (to the sign form, the guestbook's first thing)
+    const down = h('a', { class: 'nw-down', href: '#sign' }, h('span', { text: 'sign the guestbook' }), h('i', { 'aria-hidden': 'true', text: '↓' }));
+    // phones see only the top of the board at first: the way to sign hangs off its corner
+    const tab = h('a', { class: 'nw-sign glass', href: '#sign', 'data-press': '' }, h('span', { text: 'sign the guestbook' }), h('i', { 'aria-hidden': 'true', text: '↓' }));
+    board.append(tab);
     const stage = h('div', { class: 'nw-stage' }, sky, board, so, down);
     const bookSec = h('section', { id: 'guestbook', class: 'part part-guestbook' });
     view.append(stage, bookSec, nextRoom('now'));
@@ -145,23 +151,35 @@ export default {
         btn?.addEventListener('click', onCopy);
       },
     });
-    // the guestbook's newest arrival, a link down to it
+    // the guestbook's newest arrival, a link down to it, and [SIGN], a link to the sign form, holding
+    // the row's last six tiles (on phones, the end of its first line) whatever the news says
     let book = null;
     const bookSegs = () => {
       if (!book) return [];
-      if (!book.total) return ['Be the first to sign'];
+      if (!book.total) return ['Nobody yet. Be the first'];
       const l = book.latest;
       const who = l ? `last from ${l.name || 'someone'}${l.region ? ` in ${l.region}` : ''}` : '';
       return [`${nf(book.total)} ${book.total === 1 ? 'note' : 'notes'}`, who];
     };
-    B.row('book', {
-      label: 'Guestbook', lines: 2, opts: { sep: '   ' },
-      // the whole value is a link down to the book (as far as its first line has text)
+    const SIGN = '[SIGN]';
+    const signFits = (c) => c >= SIGN.length + 10;
+    const bookRow = B.row('book', {
+      label: 'Guestbook', lines: 2,
+      fmt(c, lines) {
+        const segs = bookRow.segs, opts = { sep: '   ' };
+        if (!signFits(c)) return pack(segs, c, lines, opts);
+        if (lines === 1) return [`${(pack(segs, c - SIGN.length - 3, 1, opts)[0] || '').padEnd(c - SIGN.length)}${SIGN}`];
+        // stacked: the count and [SIGN] on the first line, who came last on the next
+        return [`${(segs[0] || '').slice(0, c - SIGN.length - 3).padEnd(c - SIGN.length)}${SIGN}`, ...pack(segs.slice(1), c, lines - 1, opts)];
+      },
+      // what it says links down to the notes; [SIGN] goes to the form
       decorate(row) {
         const ts = row.tiles[B.stacked ? 1 : 0];
         if (!ts) return;
-        const at = valueAt(), end = ts.map((t) => t.ch).join('').trimEnd().length;
+        const at = valueAt(), sign = signFits(ts.length - at) ? ts.length - SIGN.length : ts.length;
+        const end = ts.slice(0, sign).map((t) => t.ch).join('').trimEnd().length;
         if (end > at) wrapTiles(row, h('a', { class: 'nb-mail nb-book', href: '#guestbook', 'aria-label': 'Down to the guestbook' }), at, end - at);
+        if (sign < ts.length) wrapTiles(row, h('a', { class: 'nb-sign', href: '#sign', 'aria-label': 'Sign the guestbook', 'data-press': '' }), sign, SIGN.length);
       },
     });
     B.get('play').el.append(prog);
@@ -353,10 +371,10 @@ export default {
         if (k === bookKey) return;
         bookKey = k; book = b;
         const r = guest();
-        // the row flaps to the news, and its link is laid again over the new text
+        // the row flaps to the news, and its links are laid again over the new text
         B.set('book', r.segs, { say: r.say });
         const row = B.get('book');
-        if (row) { row.el.querySelectorAll('.nb-book').forEach((a) => { a.replaceWith(...a.childNodes); }); row.decorate?.(row); }
+        if (row) { row.el.querySelectorAll('.nb-book, .nb-sign').forEach((a) => { a.replaceWith(...a.childNodes); }); row.decorate?.(row); }
       },
     });
 
@@ -386,6 +404,18 @@ export default {
     const stopDrag = () => { dragging = false; };
     list.addEventListener('pointerdown', onTileDown);
     list.addEventListener('pointerover', onTileOver);
+    // [SIGN] notices a mouse: its tiles flap over once, like a hand run along the board
+    let signFlap = 0;
+    const onSignOver = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const a = e.target.closest?.('.nb-sign');
+      if (!a || a.contains(e.relatedTarget)) return;
+      const now = performance.now();
+      if (now - signFlap < 1400) return;
+      signFlap = now;
+      if (B.poke(a.children[a.children.length >> 1], { spread: 3, spins: 2 })) sfx.play('flap', { pitch: 1.15, gain: 0.6 });
+    };
+    list.addEventListener('pointerover', onSignOver);
     list.addEventListener('click', onTileTap);
     window.addEventListener('pointerup', stopDrag);
     window.addEventListener('pointercancel', stopDrag);
@@ -450,6 +480,7 @@ export default {
       stage.removeEventListener('pointerleave', onOut);
       list.removeEventListener('pointerdown', onTileDown);
       list.removeEventListener('pointerover', onTileOver);
+      list.removeEventListener('pointerover', onSignOver);
       list.removeEventListener('click', onTileTap);
       window.removeEventListener('pointerup', stopDrag);
       window.removeEventListener('pointercancel', stopDrag);

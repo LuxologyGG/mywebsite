@@ -13,16 +13,22 @@
  * It is also a toy. A pin hops when the pointer finds it (and when its note is
  * hovered in the list). The pointer leaves a little wake: ~ on the sea, the
  * land brightening under it. Signing lifts your pin into the air and drops it
- * with a splash. A click on open sea asks for pin toss (onSea), and the game
- * borrows the map with setOverlay: while it is set, the pins step aside and
- * the game draws instead, at whatever rate it asks for.
+ * with a splash. A click anywhere that is not a pin asks for pin toss (onSea;
+ * the first click only lets go of a picked pin or an open cluster), and the
+ * game borrows the map with setOverlay: while it is set, the pins step aside
+ * and the game draws instead, at whatever rate it asks for.
+ *
+ * The guestbook's filters show here too: notes the filter leaves out sink to
+ * faint pins that take no pointer, the ones it shows hop up, and "near you" or
+ * "far away" draws its distance as a dotted ring around you (setShown,
+ * setRing).
  *
  * Two canvases: the land, drawn once per size, theme or view, and above it
  * the pins, the wake and the ripples, which draw when something changes and
  * run at display rate only while something hops, falls or fans out.
  */
 
-import { gi, grey } from '../../field/engine.js';
+import { gi, grey, red } from '../../field/engine.js';
 import { project } from '../../field/map.js';
 import { hash2 } from '../../field/sdf.js';
 import { reduced } from '../../core/util.js';
@@ -36,6 +42,7 @@ const BOOST = '.:-=+*#';
 const RIPPLE_SPEED = 64; // cells per second
 const FAN_MS = 170, DROP_MS = 320, HOP_MS = 420, WAKE_MS = 560;
 const LIFT = { up: 320, hang: 110, down: 280, squash: 130, rows: 8 }; // your pin, when you sign
+const RING_MS = 420, RING_GAP = 12; // a filter's ring opens out from you, a dot every 12 px
 
 let worldP = null;
 /* world rings projected once (Mercator at zoom 0, 256 px wide), with their boxes; the Great
@@ -72,7 +79,16 @@ export function aspectOf(view = WORLD) {
   return (x1 - x0) / (y1 - y0);
 }
 
-export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) {
+/* the point `km` along a great circle from [lat, lng] at bearing `brg` (radians from north) */
+function destination([lat, lng], km, brg) {
+  const r = Math.PI / 180, d = km / 6371;
+  const p1 = lat * r, l1 = lng * r;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(brg));
+  const l2 = l1 + Math.atan2(Math.sin(brg) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [p2 / r, ((((l2 / r) + 180) % 360) + 360) % 360 - 180];
+}
+
+export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover, onYou }) {
   let view = WORLD, showLines = false; // showLines: state and province lines (zoomed-in views)
   let W = 0, H = 0, fit = null; // fit: px = (X - ox) * s
   let cw = CW, ch = CH, nc = 0, nr = 0; // the engine's real cell size and grid
@@ -80,6 +96,9 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
   let worldData = null;
   let notes = [];               // { id, name, body, created, region, at:[lat,lng]|null }
   let clusters = [], tray = [], byId = new Map();
+  let shown = null;             // the ids the guestbook's filter shows (null: every note)
+  let faint = [];               // cells of the notes it leaves out
+  let ring = null;              // a filter's distance around you: { at, km, t0, pts: [[lat, lng]] }
   let you = null;               // { at:[lat,lng], label, filled }
   let youCell = null;
   let hover = null, sel = null, lit = null, open = null; // open: cluster key that is fanned out
@@ -248,10 +267,14 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
 
   // ── pins: clusters of notes within a cell of each other, and the tray ──
   function place() {
-    clusters = []; tray = []; byId = new Map();
+    clusters = []; tray = []; byId = new Map(); faint = [];
     if (!fit) return;
     for (const nt of notes) {
       const p = nt.at ? toCell(nt.at) : null;
+      if (shown && !shown.has(nt.id)) {
+        if (p && p.c >= 0 && p.r >= 0 && p.c < nc && p.r < nr && !faint.some((f) => f.c === p.c && f.r === p.r)) faint.push({ c: p.c, r: p.r });
+        continue;
+      }
       if (!p || p.c < 0 || p.r < 0 || p.c >= nc || p.r >= nr) {
         if (!nt.at) { tray.push(nt); byId.set(nt.id, { tray: true }); }
         continue;
@@ -386,6 +409,38 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
     if (overlay) { overlay(e, dt || 0, put, now); return; }
 
     if (wake.length && !still()) { drawWake(e, now); if (wake.length) slow = true; } else wake = [];
+
+    // a filter's ring: how far "near" or "far" is, dotted around you, opening out as it arrives
+    if (ring && fit) {
+      const p = still() ? 1 : Math.min(1, (now - ring.t0) / RING_MS);
+      if (p < 1) fast = true;
+      const k = easeOut(p), me = toCell(ring.at);
+      if (me) {
+        // the ring's points (great-circle, so it bends with the projection), walked as one dotted line,
+        // a dot every RING_GAP px whatever its size
+        const pts = [];
+        for (const at of ring.pts) { const q = toCell(at); if (q) pts.push({ x: me.x + (q.x - me.x) * k, y: me.y + (q.y - me.y) * k }); }
+        let carry = 0, last = -1;
+        for (let j = 0; j < pts.length; j++) {
+          const a = pts[j], b = pts[(j + 1) % pts.length];
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+          if (len > W / 3) { carry = 0; continue; } // it wrapped round the map's edge
+          let t = carry;
+          for (; t < len; t += RING_GAP) {
+            const c = Math.floor((a.x + (dx * t) / len) / cw), r = Math.floor((a.y + (dy * t) / len) / ch);
+            if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+            const i = r * cols + c;
+            if (i === last) continue;
+            last = i;
+            const land = layer.base[i] >= 0; // (an opaque tile covers the land glyph below)
+            e.put(i, land ? grey(0.06) : -1, land ? 1 : 0, gi('·'), red(0.85), 0.95);
+          }
+          carry = t - len;
+        }
+      }
+    }
+    // the notes the filter leaves out: faint, and out of the pointer's way
+    for (const f of faint) put(f.c, f.r, '▼', 0.36, 0.85, grey(0), 1);
 
     const litPin = (c, r, g = '▼') => { put(c - 1, r, '[', 1, 1, grey(0), 1); put(c, r, g, 0.02, 1, grey(0.95), 1); put(c + 1, r, ']', 1, 1, grey(0), 1); };
     const dust = (c, r) => { put(c - 1, r, '·', 0.62, 0.85); put(c + 1, r, '·', 0.62, 0.85); };
@@ -552,27 +607,28 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
   ro.observe(box);
 
   // ── pointer: hover lights a pin (and its note), a cluster fans out, the sea answers ──
+  let touchy = false; // the last press was a finger: pins are bigger targets
   const targetAt = (cell) => {
     if (!cell) return null;
     const { c, r } = cell;
-    const near = (a, b, dc = 1, drr = 0) => Math.abs(a.c - b.c) <= dc && Math.abs(a.r - b.r) <= drr;
+    const slack = touchy ? 1 : 0;
+    const near = (a, b, dc = 1, drr = 0) => Math.abs(a.c - b.c) <= dc + slack && Math.abs(a.r - b.r) <= drr + slack;
     const cl = open && clusters.find((k) => k.key === open);
     if (cl) for (const f of fanned(cl)) if (near(f, cell)) return { id: f.nt.id, nt: f.nt, c: f.c, r: f.r };
     for (const nt of tray) if (nt._cell && near(nt._cell, cell)) return { id: nt.id, nt, ...nt._cell };
     let best = null, bd = 9;
     for (const k of clusters) {
       const d = Math.max(Math.abs(k.c - c), Math.abs(k.r - r) * 1.6);
-      if (d <= 1.6 && d < bd) { bd = d; best = k; }
+      if (d <= 1.6 + slack * 1.4 && d < bd) { bd = d; best = k; }
     }
     if (best) return best.members.length === 1 ? { id: best.members[0].id, nt: best.members[0], c: best.c, r: best.r } : { cluster: best.key, c: best.c, r: best.r };
     if (youCell && near(youCell, cell, 1, 0)) return { you: true, ...youCell };
     return null;
   };
-  /* open water: not land, not a pin, not the tray */
-  const seaAt = (cell) => {
+  /* open map: not a pin, not the tray (land or sea, it is all pin toss) */
+  const openAt = (cell) => {
     if (!cell || !layer || layer.cols !== nc) return false;
-    if (trayBox && cell.c >= trayBox.c0 && cell.c <= trayBox.c1 && cell.r >= trayBox.r0 && cell.r <= trayBox.r1) return false;
-    return layer.base[cell.i] < 0;
+    return !(trayBox && cell.c >= trayBox.c0 && cell.c <= trayBox.c1 && cell.r >= trayBox.r0 && cell.r <= trayBox.r1);
   };
   const setOpen = (key) => {
     if (open === key) return;
@@ -604,7 +660,7 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
       if (!keep && !cl?.members.some((m) => m.id === sel || m.id === lit)) setOpen(null);
     }
     report(tg?.cluster ? null : tg);
-    const sea = !tg && seaAt(cell);
+    const sea = !tg && openAt(cell);
     if (sea && !overSea) onSeaHover?.();
     overSea = sea;
     box.style.cursor = tg ? 'pointer' : sea && onSea ? 'crosshair' : '';
@@ -626,17 +682,21 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
     const cl = clusters.find((k) => k.key === open);
     if (cl && !cl.members.some((m) => m.id === sel || m.id === lit)) setOpen(null);
   };
+  const onDown = (ev) => { touchy = ev.pointerType === 'touch' || ev.pointerType === 'pen'; };
   const onClick = (ev) => {
     if (overlay) return;
     const cell = cv.cellAt(ev.clientX, ev.clientY);
     const tg = targetAt(cell);
     if (tg?.cluster) { setOpen(open === tg.cluster ? null : tg.cluster); return; }
     if (tg?.id != null) { hop(tg.id); onSelect?.(tg.id); return; }
-    if (!tg) {
-      setOpen(null); onSelect?.(null);
-      if (onSea && seaAt(cell)) onSea(ev);
-    }
+    if (tg?.you) { onYou?.(ev); return; }
+    // the open map: a click lets go of a picked pin or a fanned cluster first; with nothing held, it plays
+    const held = sel != null || (open != null && touchy);
+    setOpen(null);
+    if (sel != null) onSelect?.(null);
+    if (!held && onSea && openAt(cell)) onSea(ev);
   };
+  box.addEventListener('pointerdown', onDown);
   box.addEventListener('pointermove', onMove);
   box.addEventListener('pointerleave', onLeave);
   box.addEventListener('click', onClick);
@@ -671,6 +731,29 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
       run(); cv.invalidate();
     },
     remove(id) { notes = notes.filter((n) => String(n.id) !== String(id)); place(); cv.invalidate(); },
+    /* the guestbook's filter: only these note ids are pins (null: all of them). Pins it brings back hop
+     * up one after another, west to east */
+    setShown(ids, { quiet = false } = {}) {
+      const was = shown;
+      shown = ids ? new Set(ids) : null;
+      place();
+      if (!quiet && !still() && !overlay) {
+        // a filter's pins answer it; back to every note, the ones that return
+        const fresh = (m) => (shown ? true : was ? !was.has(m.id) : false);
+        const up = clusters.filter((cl) => cl.members.some(fresh)).sort((a, b) => a.c - b.c);
+        up.forEach((cl, i) => { for (const m of cl.members) if (fresh(m)) hop(m.id, Math.min(360, i * 28)); });
+      }
+      cv.invalidate();
+    },
+    /* a distance around you (km), or null: drawn as a dotted ring that opens out */
+    setRing(r) {
+      if (!r || !r.at) { if (ring) { ring = null; cv.invalidate(); } return; }
+      if (ring && ring.km === r.km && ring.at[0] === r.at[0] && ring.at[1] === r.at[1]) return;
+      const pts = [];
+      for (let k = 0; k < 96; k++) pts.push(destination(r.at, r.km, (k / 96) * Math.PI * 2));
+      ring = { at: r.at, km: r.km, t0: performance.now(), pts };
+      run(); cv.invalidate();
+    },
     /* where you are (roughly), what your pin says, and whether you have signed */
     setYou(at, { label, filled } = {}) {
       // at: [lat, lng] where you roughly are, null when nobody can tell (the tray), undefined while we ask
@@ -739,6 +822,7 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
       cancelIdle(idle);
       clearTimeout(retryT);
       ro.disconnect();
+      box.removeEventListener('pointerdown', onDown);
       box.removeEventListener('pointermove', onMove);
       box.removeEventListener('pointerleave', onLeave);
       box.removeEventListener('click', onClick);
