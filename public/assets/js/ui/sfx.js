@@ -20,7 +20,7 @@ function ctx() {
     master.gain.value = 0.6;
     master.connect(ac.destination);
   }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
   return ac;
 }
 

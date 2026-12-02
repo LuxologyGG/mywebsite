@@ -11,6 +11,9 @@
  *   pressed:  button, .btn, .icon-btn, .rm, .tab, [data-press]
  *   magnetic: .btn, .icon-btn, [data-magnet]           (fine pointers only)
  *   opt out:  data-press="off" / data-magnet="off" on the element or a parent
+ *
+ * Each pointer is its own press (two fingers on two buttons both spring back), and with motion
+ * off a press only dims the scale a touch, with no spring kept for it.
  */
 
 import { fine, reduced } from '../core/util.js';
@@ -64,27 +67,30 @@ function step(now) {
 const off = (el, what) => !!el.closest(`[data-${what}="off"]`);
 
 export function initPress() {
-  let pressed = null, sx = 0, sy = 0;
+  const held = new Map(); // pointerId -> { el, sx, sy }: two fingers are two presses
 
   document.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     const el = e.target.closest?.(PRESS);
     if (!el || el.disabled || off(el, 'press')) return;
-    pressed = el; sx = e.clientX; sy = e.clientY;
+    if (held.has(e.pointerId)) release(e, false); // its last press never heard a pointerup: let that one go first
+    held.set(e.pointerId, { el, sx: e.clientX, sy: e.clientY });
     // small things squish a lot, a full-width row barely: the same press reads the same at any size
     const r = el.getBoundingClientRect(), big = Math.max(r.width, r.height);
     const to = big < 64 ? 0.86 : big < 160 ? 0.92 : big < 360 ? 0.96 : 0.985;
+    if (reduced()) { el.style.scale = String(Math.max(to, 0.97)); return; } // no spring: nothing to keep
     const s = spring(el);
-    if (reduced()) { el.style.scale = String(Math.max(to, 0.97)); return; }
     s.ts = to; s.k = 900; s.c = 38; // quick and firm going down
     run();
   }, { passive: true });
 
   const release = (e, ok) => {
-    const el = pressed;
-    if (!el) return;
-    pressed = null;
-    if (reduced()) { el.style.scale = ''; return; }
+    const p = held.get(e.pointerId);
+    if (!p) return;
+    held.delete(e.pointerId);
+    const { el, sx, sy } = p;
+    for (const q of held.values()) if (q.el === el) return; // another finger still holds it down
+    if (reduced()) { el.style.scale = ''; springs.delete(el); return; }
     const s = spring(el);
     s.ts = 1; s.k = 520; s.c = 13; // loose coming back: it overshoots and wobbles once
     s.vs += (1 - s.s) * 18;

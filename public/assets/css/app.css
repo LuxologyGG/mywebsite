@@ -128,8 +128,8 @@ html.scrolled .frame { background: var(--bg); border-bottom-color: var(--line); 
 .gs { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
 .gs[hidden] { display: none; }
 .gs[data-state='card'], .gs[data-state='over'], .gs[data-state='pause'] { pointer-events: auto; background: color-mix(in srgb, var(--bg) 40%, transparent); cursor: pointer; }
-.gs-hud { position: absolute; left: 14px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; opacity: 0; transition: opacity .25s; pointer-events: none; }
-.gs[data-state='count'] .gs-hud, .gs[data-state='play'] .gs-hud, .gs[data-state='pause'] .gs-hud { opacity: 1; }
+.gs-hud { position: absolute; left: 14px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; pointer-events: none; }
+.gs[data-state='count'] .gs-hud, .gs[data-state='play'] .gs-hud, .gs[data-state='pause'] .gs-hud { opacity: 1; visibility: visible; }
 .gs-x { pointer-events: auto; width: 44px; height: 44px; background: var(--bg-2); border: 1px solid var(--line-2); }
 .gs-sc { display: flex; align-items: baseline; gap: 12px; }
 .gs-n { display: inline-block; font: 400 44px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 0 70%; }

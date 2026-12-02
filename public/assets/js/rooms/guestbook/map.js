@@ -42,7 +42,7 @@ let worldP = null;
  * Lakes (which world.json leaves out) join its lakes, and its state and province lines come along
  * for the zoomed-in views */
 function world() {
-  return (worldP ||= fetch('/assets/data/world.json').then((r) => r.json()).then((d) => {
+  return (worldP ||= fetch('/assets/data/world.json').then((r) => { if (!r.ok) throw new Error(`world.json ${r.status}`); return r.json(); }).then((d) => {
     const prep = (rings, q = d.q) => rings.map((ring) => {
       const pts = new Float32Array(ring.length);
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -55,7 +55,7 @@ function world() {
     });
     const great = prep(GREAT_LAKES.map((ring) => ring.flatMap(([lat, lng]) => [lng, lat])), 1);
     return { land: prep(d.land), lakes: [...prep(d.lakes || []), ...great], lines: prep(d.lines || []) };
-  }));
+  }).catch((err) => { worldP = null; throw err; })); // a failure is not cached: the next ask fetches again
 }
 
 const easeOut = (p) => 1 - Math.pow(1 - p, 3);
@@ -508,7 +508,7 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
   const run = () => { if (overlay) return; if (!still()) { if (cv.fps !== 120) cv.fps = 120; } else cv.invalidate(); };
 
   // lay the land on an idle moment after each resize (never inside a frame the visitor is waiting on)
-  let idle = 0;
+  let idle = 0, retryT = 0, retryMs = 2000;
   const idleCb = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
   const cancelIdle = window.cancelIdleCallback || clearTimeout;
   let boxW = 0, boxH = 0; // the map box's size, as the ResizeObserver last reported it
@@ -532,7 +532,14 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
         land.invalidate();
         cv.invalidate();
         readyFn?.(); readyFn = null;
-      }).catch(() => {});
+        retryMs = 2000;
+      }).catch(() => {
+        // the land did not come (offline, a bad response): ask again in a while, then less often
+        if (my !== token) return;
+        clearTimeout(retryT);
+        retryT = setTimeout(() => relayout(), retryMs);
+        retryMs = Math.min(30000, retryMs * 2);
+      });
     }, { timeout: 300 });
   }
   // (the canvases' own observers were created first, so their engines have already resized)
@@ -727,6 +734,7 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
     destroy() {
       token++;
       cancelIdle(idle);
+      clearTimeout(retryT);
       ro.disconnect();
       box.removeEventListener('pointermove', onMove);
       box.removeEventListener('pointerleave', onLeave);

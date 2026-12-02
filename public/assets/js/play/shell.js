@@ -97,7 +97,11 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     let i = 0;
     const next = () => {
       if (dead || state !== 'count') return;
-      if (i >= steps.length) { count.textContent = ''; setState('play'); onStart?.(api); return; }
+      if (i >= steps.length) {
+        count.textContent = ''; setState('play'); onStart?.(api);
+        if (document.hidden) pause(); // the 3-2-1 ran out in a hidden tab: the round waits for you
+        return;
+      }
       count.textContent = steps[i];
       count.classList.remove('gs-tick'); void count.offsetWidth; count.classList.add('gs-tick');
       sfx.play(steps[i] === 'go' ? 'coin' : 'tick', { pitch: steps[i] === 'go' ? 1 : 0.9 + i * 0.05 });
@@ -122,6 +126,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('visibilitychange', onVis);
       document.addEventListener('focusin', onFocusIn);
+      window.addEventListener('popstate', onPop);
     },
     start() { if (state === 'card' || state === 'over') countdown(); },
     score(n, { quiet = false } = {}) {
@@ -161,6 +166,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('popstate', onPop);
       onStop?.(api);
       // a game the URL opened (?play=...) is over now: a reload or Back shows the room, not the card again
       try {
@@ -177,6 +183,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('popstate', onPop);
       if (was !== 'idle') { try { onStop?.(api); } catch (e) { console.error(e); } }
       layer.remove();
     },
@@ -197,6 +204,8 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   function onVis() { if (document.hidden) pause(); }
   // the palette opened over a round: hold the round until the player is back
   function onFocusIn(e) { if (state === 'play' && inPalette(e)) pause(); }
+  // Back while a game is up: the game goes (a new room, if Back left this one, has already unmounted it)
+  function onPop() { if (state !== 'idle') api.close(); }
   /* Esc leaves; Enter or Space starts from a card and resumes a pause. A key the shell uses stops here,
    * so a game's own key handler never also acts on it (a resume is not a throw). */
   function onKey(e) {
@@ -205,6 +214,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (!settled()) { take(); return; }
+    if (state === 'count') { if (!e.target.closest?.('button, a, input, textarea, select, [contenteditable]')) take(); return; }
     if ((state === 'card' || state === 'over') && e.target === document.body) { take(); if (!e.repeat) countdown(); return; }
     if (state === 'pause' && !e.target.closest?.('button, a')) { take(); if (!e.repeat) resume(); }
   }
@@ -214,6 +224,9 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   xBtn.addEventListener('click', () => api.close());
   // tap anywhere on the scrim (not the card) also starts, the way arcade screens do
   layer.addEventListener('click', (e) => {
+    // (a click that closes the game must not land on the room under it: a map that reads it as a
+    // click on the sea would open the game again)
+    e.stopPropagation();
     if (e.target !== layer) return;
     if ((state === 'card' || state === 'over') && settled()) countdown();
     else if (state === 'pause') resume();

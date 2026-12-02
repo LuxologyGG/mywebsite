@@ -20,6 +20,8 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   const indexOf = (r) => rooms.indexOf(r);
+  /* the room's state in a query (?b=, ?paper=...): ?play= only opens a game, and a closed game takes it away */
+  const stateOf = (search) => { const q = new URLSearchParams(search); q.delete('play'); q.sort(); return q.toString(); };
   const match = (path) => byPath.get(norm(path)) || null;
   /* an old path (and its query) as the merged room's URL, or null */
   const alias = (pathname, search = '') => {
@@ -124,8 +126,16 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
     const al = alias(location.pathname, location.search);
     if (al) history.replaceState(null, '', al.url);
     const room = match(location.pathname) || rooms[0];
+    if (room === current && stateOf(location.search) === stateOf(shownSearch)) {
+      // another part of the same room (/now <-> /now#guestbook): go to it
+      shownSearch = location.search;
+      const t = target(main.querySelector('.view:not(.leaving)'), location.hash);
+      const behavior = reduced() ? 'auto' : 'smooth';
+      if (t) t.scrollIntoView({ block: 'start', behavior }); else window.scrollTo({ top: 0, behavior });
+      return;
+    }
     // Back between two states of one room (/work?b=a, /work?b=b) shows the other state
-    show(room, { push: false, force: room === current && location.search !== shownSearch });
+    show(room, { push: false, force: room === current });
   });
 
   return {

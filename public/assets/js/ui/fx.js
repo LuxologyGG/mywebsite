@@ -39,6 +39,7 @@ function size() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
 }
 
 function ensure() {
