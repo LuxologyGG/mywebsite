@@ -39,7 +39,6 @@ const T0 = 2.3, T_MIN = 1.02, T_STEP = 0.034; // seconds for a full sweep: at th
 const TOL_S = 0.042; // how close (in time) counts as perfect
 const GROW_AT = 3; // perfects in a row before a block grows back
 const FALL_S = 0.8; // a miss falls this long before the card
-const FLASH_S = 0.16; // a landed floor flashes
 const SPARE = 12; // rows of sky drawn above the view, so the camera can rise four floors on a translate alone
 const ON_S = 0.32, OFF_S = 0.2; // the arcade powers on and off like a tube
 
@@ -97,7 +96,7 @@ const dpx = (v, dpr) => Math.round(v * dpr) / dpr;
 export function createTower(view, { cells, onOpen, onClose } = {}) {
   let arcade = null, stageEl = null, world = null, slide = null, over = null, og = null, flashEl = null;
   let game = null, cvW = null, cvS = null, ro = null;
-  let dead = false, opened = 0, inerts = [];
+  let dead = false, opened = 0, inerts = [], coverT = 0;
   let W = 0, H = 0; // the arcade in CSS px
 
   // ── the world: floors stack upward from the ground (row 0); y grows downward, in rows ──
@@ -625,10 +624,18 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     if (k === 'ArrowLeft' || k === 'ArrowRight') ev.stopPropagation();
   }
 
+  /* once the arcade is fully up, the room under it is not drawn at all (nobody can see it, and the
+   * compositor would otherwise draw every layer of it under every frame of the game) */
+  const cover = (on) => {
+    clearTimeout(coverT);
+    for (const [el] of inerts) el.style.visibility = on ? 'hidden' : '';
+  };
+
   function powerOff() {
     document.removeEventListener('keydown', onKey, true);
     holdOn(false);
     // the room comes back to life under the arcade before it fades
+    cover(false);
     for (const [el, was] of inerts) el.inert = was;
     inerts = [];
     if (dead || !cvS || reduced()) { finishClose(); return; }
@@ -660,6 +667,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       // the rest of the room sits still (and out of reach) under the arcade
       inerts = [...view.children].filter((el) => el !== arcade).map((el) => [el, el.inert]);
       for (const [el] of inerts) el.inert = true;
+      coverT = setTimeout(() => cover(true), reduced() ? 0 : 420);
       opened = 1;
       onOpen?.();
       cols = 0; phase = 'attract'; clock = 0; stack = []; slider = null; worldKey = '';
@@ -678,6 +686,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
     close() { game?.close(); },
     destroy() {
       dead = true;
+      clearTimeout(coverT);
       document.removeEventListener('keydown', onKey, true);
       holdOn(false);
       try { game?.destroy(); } catch (e) { console.error(e); }

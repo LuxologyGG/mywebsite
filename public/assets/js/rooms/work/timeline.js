@@ -223,6 +223,7 @@ export function mountTimeline(sec, ctx) {
   return {
     /* bring an entry to the reading line (the palette's resume lines use it) */
     reveal(id) {
+      if (location.hash !== '#timeline') history.replaceState(history.state, '', `${location.pathname}${location.search}#timeline`);
       const i = list.findIndex((en) => en.id === id);
       if (i < 0) { sec.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' }); return; }
       const top = rows[i].getBoundingClientRect().top + window.scrollY - (ctx.small ? window.innerHeight * 0.45 : window.innerHeight * 0.46) + 2;

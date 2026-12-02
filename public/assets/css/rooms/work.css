@@ -216,7 +216,7 @@
 /* ═══════════════ the arcade (TOWER) ═══════════════ */
 .w-arcade {
   position: fixed; left: 0; right: 0; top: var(--frame-h); bottom: var(--bar-h); z-index: 58;
-  overflow: hidden; background: var(--bg);
+  overflow: hidden; background: var(--bg); contain: strict;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   opacity: 0; transition: opacity .18s cubic-bezier(.2, 0, 0, 1);
 }
