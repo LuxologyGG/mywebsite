@@ -219,7 +219,8 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     if (state === 'pause' && !e.target.closest?.('button, a')) { take(); if (!e.repeat) resume(); }
   }
 
-  goBtn.addEventListener('click', () => { if (settled()) countdown(); });
+  // a pointer click on "again" waits only for the card to arrive; a key (detail 0) waits the full beat
+  goBtn.addEventListener('click', (e) => { if (state === 'over' && performance.now() - overAt < (e.detail ? 350 : 650)) return; countdown(); });
   quitBtn.addEventListener('click', () => api.close());
   xBtn.addEventListener('click', () => api.close());
   // tap anywhere on the scrim (not the card) also starts, the way arcade screens do
