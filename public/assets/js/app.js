@@ -6,7 +6,8 @@
 
 import { Stage } from './stage/stage.js';
 import { cells } from './stage/cells.js';
-import { resetAtlases } from './field/engine.js';
+import { AsciiCanvas, resetAtlases } from './field/engine.js';
+import { CELL_FONT } from './stage/cells.js';
 import { syncEngineTheme, setFavicon, initThemeToggle } from './theme/palettes.js';
 import { createRouter } from './router.js';
 import { ROOMS } from './rooms/index.js';
@@ -65,6 +66,13 @@ async function boot() {
 
   // if the faces arrived after the first frame, redraw every cell atlas in them
   if (late) ready.then(() => { resetAtlases(); window.dispatchEvent(new CustomEvent('themechange', { detail: syncEngineTheme() })); });
+
+  // draw the 7 x 11 glyph atlas the rooms share while nothing else is happening, so the first
+  // cell canvas a room opens doesn't pay for it (and again after a theme change)
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+  const warm = () => { const c = document.createElement('canvas'); const e = new AsciiCanvas(c, { cellW: 7, cellH: 11, webgl: false, font: CELL_FONT }); e.resize(70, 110); e.atlas(); };
+  idle(warm);
+  window.addEventListener('themechange', () => idle(warm));
 }
 
 boot();

@@ -1,7 +1,7 @@
 /*
  * stage.js: the full-bleed ASCII field behind the home room (and the 404).
  *
- * One WebGL canvas, 7 x 11 cells of Departure Mono. A scene draws into it
+ * One canvas, 7 x 11 cells of Departure Mono. A scene draws into it
  * every frame; the pointer is a soft light, and a click on the bare field is
  * an event in the world (a ring goes out). Moving the pointer never ripples
  * the field. Other rooms draw ASCII inside their own boxes (stage/cells.js),
@@ -19,7 +19,9 @@ export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
     this.small = isSmall();
-    this.e = new AsciiCanvas(canvas, { cellW: 7, cellH: 11, ripples: true, webgl: true, grid: false });
+    // Canvas 2D: the field is sparse (one subject and a little dust), so 2D draws it in a couple of
+    // milliseconds without WebGL's context setup, shader compiles and GPU quirks
+    this.e = new AsciiCanvas(canvas, { cellW: 7, cellH: 11, ripples: true, webgl: false, grid: false });
     this.P = { x: 0, y: 0, on: false, down: false, cx: 0, cy: 0, touch: false };
     this.scene = null;
     this.t = 0;

@@ -48,21 +48,6 @@ function afterCarry(fn) {
 // the shelf's glyph atlas and its name's colour, ready before you arrive
 prewarm(() => difference());
 
-/* QA only: a test that sets window.__workPerf = { frames: [] } before load gets every canvas frame
- * timed, split into this room's own drawing and the engine's render. Inert otherwise. */
-function probe(draw) {
-  const P = window.__workPerf;
-  if (!P) return { draw, attach() {} };
-  return {
-    draw: (e, t, dt) => { const t0 = performance.now(); draw(e, t, dt); P.frames.push({ d: performance.now() - t0, r: 0 }); if (P.frames.length > 6000) P.frames.shift(); },
-    attach(cv) {
-      P.cv = cv;
-      const r = cv.e.render.bind(cv.e);
-      cv.e.render = () => { const t0 = performance.now(); r(); const f = P.frames[P.frames.length - 1]; if (f) f.r = performance.now() - t0; };
-    },
-  };
-}
-
 /* the canvas grid, for the CSS panels under it: cell size and gutter in CSS px, exactly as the
  * engine draws them (whole device pixels; the gutter is three quarters of one, at least one) */
 function grid(el, g) {
@@ -524,9 +509,7 @@ export default {
       const unwait = afterCarry(() => {
         const w = view.clientWidth;
         if (w && w !== viewW) { viewW = w; relayout(); }
-        const pr = probe(draw);
-        cv = ctx.cells(host, { cellW: 7, cellH: 11, fps: 0, draw: pr.draw });
-        pr.attach(cv);
+        cv = ctx.cells(host, { cellW: 7, cellH: 11, fps: 0, draw });
         cv.canvas.classList.add('w-canvas');
         lastDev = NaN; place(true);
         // a picture kept from an earlier visit is already built: switch it on now
@@ -668,9 +651,7 @@ export default {
       const unwait = afterCarry(() => {
         const w = host.clientWidth;
         if (w && w !== hostW) { hostW = w; size(); }
-        const pr = probe(draw);
-        cv = ctx.cells(host, { cellW: 7, cellH: 11, fps: 0, draw: pr.draw });
-        pr.attach(cv);
+        cv = ctx.cells(host, { cellW: 7, cellH: 11, fps: 0, draw });
         cv.canvas.classList.add('w-canvas');
         if (screens.screens[focus].ready && screens.focus !== focus) commit(focus);
         pick();

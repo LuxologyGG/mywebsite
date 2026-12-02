@@ -48,14 +48,18 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
     main.append(view);
     try { cleanup = room.mount(view, ctx) || null; } catch (e) { console.error(e); }
     onEnter?.(room, dir);
-    window.scrollTo(0, scrolls.get(room.id) || 0);
+    if (!old) { window.scrollTo(0, scrolls.get(room.id) || 0); return; }
 
-    if (old) {
+    // the new room's first layout happens on the next frame, not inside the click: restore its
+    // scroll, find its title plate, start the carry, fade it in
+    requestAnimationFrame(() => {
+      if (my !== token) return;
+      window.scrollTo(0, scrolls.get(room.id) || 0);
       const to = carry ? carry.measure(view) : null;
       if (from && to && !reduced()) carry.fly(from, to);
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (my === token) view.classList.remove('entering'); }));
+      requestAnimationFrame(() => { if (my === token) view.classList.remove('entering'); });
       (view.querySelector('[data-focus]') || main).focus({ preventScroll: true });
-    }
+    });
   }
 
   function go(path, opts = {}) {

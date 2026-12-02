@@ -104,7 +104,8 @@ export function createCarry(canvas) {
     const font = `${ch}px "Departure Mono", ui-monospace, monospace`;
     const frame = (now) => {
       frames++;
-      if (frames <= 3 && now - last > 24) slow++;
+      // the first frame after a room mounts may carry its setup; judge the flight by the next three
+      if (frames >= 2 && frames <= 4 && now - last > 24) slow++;
       last = now;
       const p = Math.min(1, (now - start) / DUR);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
