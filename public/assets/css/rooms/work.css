@@ -1,1 +1,157 @@
-/* work: the room's own layout, desktop first, then phones. */
+/*
+ * work: the shelf. A rail of cell screens under a huge pinned name; the name
+ * is blended by difference, so lit cells invert its letters as they pass.
+ * Desktop first, then the phone's own design (a snapping stack of screens).
+ */
+
+.v-work { --w-size: clamp(64px, 11vw, 200px); }
+
+/* the stage is opaque and isolated: the difference blend needs a backdrop of its own */
+.w-stage { position: relative; isolation: isolate; background: var(--bg); transition: background-color .6s var(--ease); }
+
+/* ── the pinned name ── */
+.w-head { position: relative; padding: clamp(8px, 2.2vh, 28px) var(--gutter) 0; pointer-events: none; }
+.v-work .w-name {
+  position: relative; z-index: 2;
+  display: block; height: 1.14em; margin: 0 0 calc(var(--w-size) * -0.56);
+  font: 400 var(--w-size)/1.14 var(--display-35); letter-spacing: -.012em;
+  color: var(--w-dif, var(--ink));
+  mix-blend-mode: difference;
+  overflow: clip;
+  white-space: nowrap;
+  transition: color .6s var(--ease);
+}
+.w-kick { display: none; }
+
+/* a word in a mask: the one leaving slides up and out over the one arriving */
+.w-slot { position: relative; overflow: clip; }
+.w-slot-w { display: block; white-space: nowrap; }
+.w-slot-out { position: absolute; left: 0; top: 0; }
+
+/* ── the rail ── */
+.w-rail {
+  --scr-h: 352px;
+  position: relative; z-index: 1;
+  height: calc(var(--scr-h) + 88px);
+  overflow: clip; overflow-clip-margin: 6px;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  cursor: grab;
+}
+.w-rail.dragging { cursor: grabbing; }
+/* the canvas lies over the panels (the strip paints them); it is transparent and lets every pointer through */
+.w-cells { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.w-canvas { position: absolute; left: 0; top: 0; will-change: transform; }
+.w-strip { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; list-style: none; will-change: transform; }
+.w-card { position: absolute; top: 0; bottom: 0; }
+
+.w-hit { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: left; cursor: inherit; -webkit-tap-highlight-color: transparent; }
+.w-hit:focus-visible { outline: none; }
+/* the panel behind each picture: one square per cell with a gutter, the same grid the canvas
+ * draws on (--cw, --ch and --gap come from the room, to the device pixel), and a faint reflection
+ * across the glass. Static, so it costs the canvas nothing. */
+.w-scr {
+  --bp: color-mix(in srgb, var(--ink) 5%, var(--bg));
+  display: block; flex: none; height: var(--scr-h); border-radius: 3px;
+  background-color: var(--bp);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--cw, 7px) - var(--gap, 1px)), var(--bg) 0 var(--cw, 7px)),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--ch, 11px) - var(--gap, 1px)), var(--bg) 0 var(--ch, 11px)),
+    linear-gradient(118deg, transparent 16%, color-mix(in srgb, var(--ink) 2.4%, transparent) 16% 30%, transparent 30%);
+  transition: background-color .3s cubic-bezier(.2, 0, 0, 1), box-shadow .12s;
+}
+/* switched on: the glass warms to the accent a moment after the line opens */
+.w-card.is-on .w-scr, .w-pcard.is-on .w-scr { --bp: color-mix(in srgb, var(--accent) 6%, var(--bg)); transition-delay: .18s, 0s; }
+.w-hit:focus-visible .w-scr { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--accent); }
+
+/* the label strip under each screen */
+.w-lab { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: baseline; padding-top: 16px; }
+.w-num { font: 400 11px/1 var(--mono); color: var(--ink-4); transition: color .15s; }
+.w-t { font: 400 28px/1.05 var(--display); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
+.w-m { grid-column: 2; display: flex; justify-content: space-between; gap: 12px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-4); transition: color .15s; }
+.w-go { color: var(--ink-2); opacity: 0; transition: opacity .12s; }
+.w-card.is-on .w-t { color: var(--ink); }
+.w-card.is-on .w-num { color: var(--ink-2); }
+.w-card.is-on .w-m { color: var(--ink-3); }
+.w-card.is-on .w-hit:hover .w-go, .w-card.is-on .w-hit:focus-visible .w-go { opacity: 1; }
+.w-card:not(.is-on) .w-hit:hover .w-t { color: var(--ink-2); }
+
+/* ── under the rail: where you are, the ruler, how to move, the manual ── */
+.w-foot { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto auto; align-items: center; column-gap: 28px; padding: 6px var(--gutter) 0; }
+.w-count { display: inline-flex; font: 400 22px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.w-dig { display: inline-block; height: 22px; overflow: clip; }
+.w-dig .w-slot-w { line-height: 22px; }
+.w-of { color: var(--ink-4); white-space: pre; }
+
+.w-ruler { position: relative; display: flex; gap: 3px; height: 32px; cursor: pointer; touch-action: none; }
+.w-seg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.w-seg i { display: block; width: 100%; height: 1px; background: var(--line-3); transition: background-color .12s, height .12s; }
+.w-seg:hover i { background: var(--ink-3); }
+.w-seg.is-on i { height: 3px; background: var(--ink); }
+.w-win { position: absolute; left: 0; top: 10px; height: 12px; border: 1px solid var(--line-2); border-radius: 2px; pointer-events: none; will-change: transform; }
+
+.w-hint { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-3); white-space: nowrap; }
+.w-hint .kbd { padding: 2px 5px; }
+.w-open { display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 14px; border: 1px solid var(--line-2); border-radius: 999px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); transition: color .12s, border-color .12s; }
+.w-open:hover, .w-open[aria-expanded='true'] { color: var(--ink); border-color: var(--line-3); }
+.w-open .kbd { padding: 2px 5px; }
+
+/* the manual: a solid plate under the shelf */
+.w-manual { padding: 28px var(--gutter) 8px; }
+.w-man { position: relative; padding: 22px 34px 32px; }
+.w-man-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 72px); }
+.w-man-h { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin: 0 0 14px; }
+.w-man-k { margin: 0; }
+.w-man-k b { color: var(--ink-2); }
+.w-man-t { margin: 0 0 12px; font: 400 28px/1.1 var(--display); color: var(--ink); }
+.w-man-d { margin: 0; max-width: 62ch; font: 400 17px/1.58 var(--sans); color: var(--ink-2); }
+.w-man-spec { margin: 0; align-self: start; }
+.w-sp { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.w-sp:first-child { padding-top: 0; }
+.w-sp:last-child { border-bottom: 0; }
+.w-sp dt { margin: 0; }
+.w-sp dd { margin: 0; font: 400 17px/1.4 var(--sans); color: var(--ink); }
+.w-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-sp .w-none { color: var(--ink-3); }
+.w-man-x { margin-right: -10px; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-3); border-radius: 999px; transition: color .12s, background-color .12s; }
+.w-man-x:hover { color: var(--ink); background: var(--wash); }
+.w-man-x i { position: relative; width: 10px; height: 10px; }
+.w-man-x i::before, .w-man-x i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 1px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); }
+.w-man-x i::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+/* the shelf runs edge to edge, so its last line does too */
+.v-work .next-room { max-width: none; margin-top: 40px; }
+
+/* ═══════════════ phones: a stack of screens, each with its own name ═══════════════ */
+@media (max-width: 760px) {
+  html[data-room='work'] { scroll-snap-type: y proximity; }
+  .v-work { --w-size: 21vw; }
+  .w-head { padding: 20px var(--gutter) 0; scroll-snap-align: start; scroll-margin-top: calc(var(--frame-h) + env(safe-area-inset-top)); }
+  .v-work .w-name { margin: 0; color: var(--ink); mix-blend-mode: normal; }
+  .w-kick { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; }
+  .w-kick b { color: var(--ink-2); }
+
+  .w-list { position: relative; padding: 14px var(--gutter) 0; }
+  .w-list .w-cells { top: 0; bottom: 0; left: var(--gutter); right: var(--gutter); }
+  .w-pcard { position: relative; z-index: 1; padding: 22px 0 26px; border-top: 1px solid var(--line); scroll-snap-align: start; scroll-margin-top: calc(var(--frame-h) + env(safe-area-inset-top)); }
+  .w-plab { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 6px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; color: var(--ink-3); }
+  .w-plab .w-num { color: var(--ink-3); }
+  .w-pcard.is-on .w-plab .w-num { color: var(--ink); }
+  .w-pt { margin: 0 0 14px; font: 400 clamp(36px, 11.5vw, 52px)/1 var(--display-35); color: var(--ink); }
+  .w-list .w-hit { display: block; width: auto; height: auto; cursor: pointer; }
+  .w-list .w-scr { height: auto; aspect-ratio: 16 / 10; border-radius: 3px; }
+  .w-list .w-hit:focus-visible .w-scr { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--accent); }
+  .w-pfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+  .w-tog, .w-plink { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 2px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); }
+  .w-tog i { width: 7px; height: 7px; margin-top: -4px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); transition: transform .18s cubic-bezier(.2, 0, 0, 1), margin .18s; }
+  .w-tog[aria-expanded='true'] { color: var(--ink); }
+  .w-tog[aria-expanded='true'] i { transform: rotate(-135deg); margin-top: 4px; }
+  .w-pman { margin-top: 4px; }
+  .w-pman .w-man { padding: 20px 18px 18px; }
+  .w-man-body { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .w-man-h { margin: 0; min-height: 0; }
+  .w-man-t { display: none; }
+  .w-man-d { font-size: 16px; }
+  .w-sp { grid-template-columns: 92px minmax(0, 1fr); }
+  .w-sp dd { font-size: 16px; }
+  .v-work .next-room { margin-top: 12px; }
+}
