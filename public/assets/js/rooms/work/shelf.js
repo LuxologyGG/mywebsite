@@ -113,7 +113,9 @@ function manualBody(card, i, { onClose } = {}) {
 }
 
 /* the arcade's way in: a chip that says so */
-const playChip = (extra = '') => h('button', { class: `play-chip w-chip ${extra}`.trim(), type: 'button', 'data-burst': 'big', 'aria-label': 'Play tower: stack the builds' }, 'play tower');
+// no play buttons on the page: a lit screen (or the empty cabinet) starts TOWER when it is poked; this is
+// the keyboard's way in, unseen until a keyboard lands on it
+const playChip = () => h('button', { class: 'play-key w-key', type: 'button', 'aria-label': 'Play tower: stack the builds' }, 'play tower');
 
 /* Where a client point lands on a screen box, in its cells (the box may be leaning a few px:
  * close enough for a glow). */
@@ -191,7 +193,7 @@ export function mountShelf(view, ctx, { onPlay }) {
     const strip = h('ol', { class: 'w-strip' });
     const slots = CARDS.map((card, i) => {
       const box = h('div', { class: 'w-scrbox', 'aria-hidden': 'true', dataset: { k: String(i) } },
-        h('span', { class: 'w-scr' }), h('span', { class: 'w-tip', text: 'play' }));
+        h('span', { class: 'w-scr' }));
       const title = h('span', { class: 'w-t', text: card.title });
       const btn = h('button', { class: 'w-hit', type: 'button', 'data-press': 'off', tabindex: i === focus ? '0' : '-1', 'aria-expanded': 'false', 'aria-controls': 'w-manual' },
         h('span', { class: 'w-num', 'aria-hidden': 'true', text: pad2(i + 1) }),
@@ -202,7 +204,7 @@ export function mountShelf(view, ctx, { onPlay }) {
     });
     // after the last build, the empty slot: the arcade's cabinet
     const cabBox = h('div', { class: 'w-scrbox w-cab', 'aria-hidden': 'true', dataset: { k: String(CARDS.length) } },
-      h('span', { class: 'w-scr' }), h('span', { class: 'w-tip', text: 'play' }));
+      h('span', { class: 'w-scr' }));
     slots.push({ li: h('li', { class: 'w-card w-blank', 'aria-hidden': 'true' }, cabBox), box: cabBox, cv: null, blank: true });
     strip.append(...slots.map((s) => s.li));
     railEl.append(strip);
@@ -626,7 +628,7 @@ export function mountShelf(view, ctx, { onPlay }) {
     const list = h('div', { class: 'w-list' });
     const cards = CARDS.map((card, i) => {
       const id = `w-man-${card.id}`;
-      const box = h('div', { class: 'w-scrbox', 'aria-hidden': 'true', dataset: { k: String(i) } }, h('span', { class: 'w-scr' }), h('span', { class: 'w-tip', text: 'tap to play' }));
+      const box = h('div', { class: 'w-scrbox', 'aria-hidden': 'true', dataset: { k: String(i) } }, h('span', { class: 'w-scr' }));
       const tog = h('button', { class: 'w-tog', type: 'button', 'aria-expanded': 'false', 'aria-controls': id }, 'manual', h('i', { 'aria-hidden': 'true' }));
       const man = h('div', { class: 'w-pman', id, hidden: true }, h('div', { class: 'w-man panel' }, manualBody(card, i)));
       const el = h('article', { class: 'w-pcard', 'aria-label': `${i + 1} of ${CARDS.length}: ${card.title}` },

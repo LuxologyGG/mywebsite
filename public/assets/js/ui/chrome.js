@@ -110,8 +110,11 @@ export function initHere() {
       h('ul', {}, ...people.slice(0, 10).map((p) => h('li', { class: p.self ? 'you' : '' },
         h('span', { class: 'hp-t', text: clock(p.tz || live.tz) }),
         h('span', { class: 'hp-w', text: p.self ? 'you' : p.region || tzAbbr(p.tz) || 'somewhere' }),
-        h('span', { class: 'hp-r', text: (p.page || '/').replace(/^\//, '') || 'index' })))));
+        h('span', { class: 'hp-r', text: (p.page || '/').replace(/^\//, '') || 'index' })))),
+      // the guestbook, one tap from anywhere (on a phone this is the frame's way to it)
+      h('a', { class: 'hp-gb', href: '/now#sign' }, people.length > 1 ? 'say hi to them in the guestbook' : 'leave a note in the guestbook', h('span', { 'aria-hidden': 'true', text: ' →' })));
   };
+  pop.addEventListener('click', (e) => { if (e.target.closest('.hp-gb')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   btn.addEventListener('click', () => {
     const open = pop.hidden;
     pop.hidden = !open;

@@ -38,7 +38,7 @@ export function mountPapers(sec, ctx, { onPlay } = {}) {
   const lightBtns = [];
   const lightSw = h('div', { class: 'rs-light', role: 'group', 'aria-label': 'Light source' },
     ...[['uv', 'UV'], ['wl', 'white light']].map(([k, label]) => { const b = h('button', { type: 'button', class: 'rs-lt', 'aria-pressed': 'false', 'data-press': 'off', dataset: { light: k } }, label); lightBtns.push(b); return b; }));
-  const chip = h('button', { type: 'button', class: 'play-chip rs-play', 'aria-label': 'Play paper plane' }, 'play');
+  const chip = h('button', { type: 'button', class: 'play-key rs-play', 'aria-label': 'Play paper plane' }, 'paper plane');
   const head = h('header', { class: 'rs-head' },
     h('h2', { class: 'wr-ph', id: 'papers-h' }, num, ' ', h('span', { class: 'wr-pt', text: 'Papers' })),
     h('p', { class: 'rs-lede', text: 'Every paper, abstract and talk, run on a gel by kind. Newer work has run further down, and the bright bands are the ones I led.' }),

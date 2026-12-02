@@ -45,7 +45,8 @@ export function readBest(id) {
 }
 
 export function gameShell(host, { id, title, how = '', unit = '', format = null, lowerIsBetter = false, onStart, onStop, onPause, onResume } = {}) {
-  const fmt = format || ((n) => `${Math.round(n).toLocaleString('en-US')}${unit ? ` ${unit}` : ''}`);
+  // (one floor, two floors: a plural unit loses its s at exactly one)
+  const fmt = format || ((n) => { const r = Math.round(n); const u = unit && r === 1 && unit.endsWith('s') ? unit.slice(0, -1) : unit; return `${r.toLocaleString('en-US')}${u ? ` ${u}` : ''}`; });
   let state = 'idle', score = 0, best = readBest(id), opener = null, dead = false, overAt = 0, resT = 0, howT = 0;
   const better = (a, b) => (b == null ? true : lowerIsBetter ? a < b : a > b);
   // the result holds for a beat: the key or tap that ended a round must not start the next

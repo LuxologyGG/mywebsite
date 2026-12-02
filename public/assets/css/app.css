@@ -59,6 +59,9 @@ html.scrolled .frame { background: var(--glass-2); -webkit-backdrop-filter: var(
 .here-pop li:last-child { border-bottom: 0; }
 .here-pop li.you .hp-w { color: var(--accent); }
 .here-pop .hp-t { color: var(--ink); }
+.here-pop .hp-gb { display: flex; align-items: center; justify-content: space-between; margin: 10px -6px -4px; padding: 9px 6px; border-radius: 8px; font: 400 11px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); transition: background-color .15s, color .15s; }
+.here-pop .hp-gb:hover { background: var(--wash); color: var(--ink); }
+.fr-gb { color: var(--ink-2); }
 
 /* ── phone tabs (shown by mobile.css) ── */
 .bar-m { display: none; }

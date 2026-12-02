@@ -81,9 +81,8 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
     // is then drawn with the camera this frame moved to, never the last one
     drive = addSurface(top, tick, { fps: 120 });
     drive.pause();
-    const how = 'pull back from the plane and let go. then hold above or below it to steer.';
     game = gameShell(stage, {
-      id: 'plane', title: 'paper plane', how, format: (n) => `${Math.round(n)} m`,
+      id: 'plane', title: 'paper plane', how: '', format: (n) => `${Math.round(n)} m`, // (the plane says how, under itself)
       onStart: start, onStop: () => finish(),
       onPause: () => { paused = true; wake(); },
       onResume: () => { paused = false; wake(); },
@@ -177,7 +176,7 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
 
   /* ── input ── */
   const onDown = (e) => {
-    if (e.button > 0 || e.target.closest('.gs-x, .gs-card')) return;
+    if (e.button > 0 || e.target.closest('.gs-x, .gs-res')) return;
     if (phase === 'intro') { intro.t = Math.max(intro.t, intro.dur); return; }
     if (game.state !== 'play') return;
     if (phase === 'aim') {
