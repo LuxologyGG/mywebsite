@@ -622,7 +622,7 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       return;
     }
     // nothing scrolls the page while the arcade is up
-    if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(k) && !ev.target.closest?.('button, a')) ev.preventDefault();
+    if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(k) && !ev.target.closest?.('button, a, input, textarea, select, [contenteditable]')) ev.preventDefault();
     if (k === 'ArrowLeft' || k === 'ArrowRight') ev.stopPropagation();
   }
 

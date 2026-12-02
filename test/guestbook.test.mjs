@@ -59,7 +59,8 @@ const links = [
 ];
 for (const body of links) check(`link refused: ${body}`, ok({ body }).error === 'no links please');
 check('link in the name refused, and the error says name', ok({ name: 'spam.com', body: 'hello there' }).error === 'no links in the name');
-for (const body of ['visit example dot com', 'spam . com today', 'spam. com today']) check(`spelled-out link refused: ${body}`, ok({ body }).error === 'no links please');
+for (const body of ['spam . com today', 'spam. com today']) check(`spelled-out link refused: ${body}`, ok({ body }).error === 'no links please');
+for (const body of ['the dot com bubble burst', 'a polka dot app icon', 'je kunt het', 'Cum ești azi?', '¿qué pedo, wey?', 'Ẹ̀kọ́ ọ̀fẹ́ ọ̀rọ̀ wọ̀nyí']) check(`an everyday sentence passes: ${body}`, ok({ body }).ok);
 for (const body of ['polka dot dress', 'great. compliments to you', 'ok. me too', 'Node . js rules']) check(`not a link either: ${body}`, ok({ body }).ok === true);
 const notLinks = [
   'e.g. this is great', 'I loved it.It was great', 'Node.js rocks', 'Dr.Smith said hi', '3.14 is pi',

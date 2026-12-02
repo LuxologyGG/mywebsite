@@ -47,7 +47,7 @@ const LEET = {
   "@": "a", "$": "s", "!": "i", "|": "i", "+": "t",
 };
 
-function deLeet(text) {
+export function deLeet(text) {
   return text.replace(/[013457@$!|+]/g, (c) => LEET[c] ?? c);
 }
 
@@ -92,7 +92,7 @@ const USER_TEXT_WORDS = [
   "fatass", "smartass", "douche", "douchebag", "skank", "thot", "cocksucker", "dickhead",
   "dipshit", "bullshit", "horseshit", "batshit", "apeshit", "chickenshit", "piss",
   "tosser", "bellend", "knobhead", "biatch", "biotch", "beyotch", "shyt", "mofo",
-  "fck", "fcking", "fcked", "fuk", "fuking", "fukin", "fuq", "phuck", "phuk", "fvck", "kunt",
+  "fck", "fcking", "fcked", "fuk", "fuking", "fukin", "fuq", "phuck", "phuk", "fvck",
   "stfu", "gtfo", "wtf",
   // slurs
   "kike", "gook", "wetback", "beaner", "raghead", "towelhead", "paki", "tranny", "trannie",
@@ -102,7 +102,7 @@ const USER_TEXT_WORDS = [
   "redskin", "squaw", "injun", "mongoloid", "muzzie", "libtard",
   "nigguh", "niglet", "niqqa", "niqqer", "nibba", "nibber",
   // harassment
-  "kys", "rape", "raped", "raping", "rapey", "rapist", "pedo", "paedo",
+  "kys", "rape", "raped", "raping", "rapey", "rapist", "paedo",
 ];
 const USER_TEXT_REGEX = new RegExp(`\\b(?:${USER_TEXT_WORDS.join("|")})(?:s|es|ed|ing)?\\b`, "i");
 
@@ -110,14 +110,20 @@ const USER_TEXT_REGEX = new RegExp(`\\b(?:${USER_TEXT_WORDS.join("|")})(?:s|es|e
 // buenas tardes; jap: japes), so only the bare word and its plural count.
 const USER_TEXT_EXACT = ["spic", "jap", "wop", "dago", "heeb", "kyke", "tard", "titty", "clit", "cuck"];
 const USER_EXACT_REGEX = new RegExp(
-  // (and cum, but not the kitchen-cum-diner kind)
-  `\\b(?:${USER_TEXT_EXACT.join("|")})s?\\b|(?<![-\\w])cums?(?![-\\w])`,
+  // (not "cum": Romanian "cum ești?" and the Latin of a diploma use it every day)
+  `\\b(?:${USER_TEXT_EXACT.join("|")})s?\\b`,
   "i"
 );
 
 // Words that need their neighbours to tell (a dyke is not Van Dyke), so they are
 // checked across the whole text, never one word at a time.
-const CONTEXT_REGEX = /(?<!\bvan\s)\bdykes?\b/i;
+// (and two words that are everyday words elsewhere: Romanian "cum ești?", Spanish "¿qué pedo?": only their
+// English uses count)
+const CONTEXT_REGEX = new RegExp([
+  /(?<!\bvan\s)\bdykes?\b/.source,
+  /\bcum(?:ming|med|shots?|sluts?|dumps?|buckets?)\b|\bcum\s+(?:on|in|inside|over|all\s+over|for\s+me)\b/.source,
+  /\b(?:a|you|ur|ya|such\s+a|is\s+a|hes\s+a|he's\s+a|shes\s+a|she's\s+a|ur\s+a|youre\s+a|you're\s+a)\s+pedos?\b/.source,
+].join('|'), 'i');
 
 // Any word starting with these.
 const USER_TEXT_STEMS = ["masturbat", "molest", "pedophil", "paedophil"];
@@ -163,7 +169,7 @@ const LOOKALIKE = {
 };
 
 /** Lower case, accents and zalgo marks off, lookalike letters folded to Latin. */
-function fold(text) {
+export function fold(text) {
   return text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")

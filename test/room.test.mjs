@@ -369,7 +369,7 @@ clock += 20e3;
 j = await (await postScore({ game: 'keepy', ticket: tkB.ticket, score: 30, name: 'sam' }, { ip: IP_B })).json();
 check('a higher score goes above (and is the poster\'s)', j.top[0].name === 'sam' && j.top[0].you && j.top[1].name === 'maya' && !j.top[1].you && j.you.rank === 1);
 j = await (await call('/api/scores?game=keepy')).json();
-check('GET the board: where you stand', j.size === 10 && j.top.length === 2 && j.you.rank === 2 && j.you.score === 12 && j.top[1].you && !j.top[0].you && j.top[0].region === 'MI, US');
+check('GET the board: where you stand (names and scores only, no regions)', j.size === 10 && j.top.length === 2 && j.you.rank === 2 && j.you.score === 12 && j.top[1].you && !j.top[0].you && !('region' in j.top[0]) && !('created' in j.top[0]));
 let tkC = await startRound('keepy');
 clock += 10e3;
 check("someone else's ticket is refused", (await postScore({ game: 'keepy', ticket: tkC.ticket, score: 40, name: 'thief' }, { ip: IP_C })).status === 400);
@@ -396,7 +396,8 @@ clock += 5e3;
 res = await postScore({ game: 'keepy', ticket: tk.ticket, score: 99, name: 'bot' }, { ua: 'Googlebot/2.1' });
 j = await res.json();
 check('bots are told yes and nothing is stored', res.status === 201 && !j.top.some((r) => r.name === 'bot'));
-check('an unknown game has no board', (await (await call('/api/scores?game=chess')).json()).error === 'unknown game');
+res = await call('/api/scores?game=chess');
+check('an unknown game has no board (400)', res.status === 400 && (await res.json()).error === 'unknown game');
 const samId = (await (await call('/api/scores?game=keepy')).json()).top[0].id;
 check('hiding a row needs the admin token', (await call(`/api/scores/${samId}`, { method: 'DELETE' })).status === 401);
 res = await call(`/api/scores/${samId}`, { method: 'DELETE', headers: { authorization: 'Bearer s3cret-token' } });
@@ -421,6 +422,46 @@ check("a ticket taken under one player id can't be spent by another", await (asy
   clock += 30e3;
   return (await call('/api/scores', { method: 'POST', body: { game: 'tower', ticket: tkR, score: 31, name: 'not me', pid: P2 }, ip: '192.0.2.77' })).status === 400;
 })());
+
+// ---------- leaderboards: networks, hidden rows, hibernation, names ----------
+{
+  const NET = '192.0.2.150';
+  for (let i = 0; i < 7; i++) {
+    const pid = String(i).repeat(32).slice(0, 32).replace(/[^a-f0-9]/g, 'a');
+    const pidI = (i.toString(16) + 'f'.repeat(31));
+    const tkN = (await (await call('/api/scores/start', { method: 'POST', body: { game: 'plane', pid: pidI }, ip: NET })).json()).ticket;
+    clock += 20e3;
+    await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: tkN, score: 100 + i, name: `net ${i}`, pid: pidI }, ip: NET });
+  }
+  j = await (await call('/api/scores?game=plane', { ip: NET })).json();
+  const fromNet = j.top.filter((r) => /^net /.test(r.name));
+  check('one network holds at most five places (its best five)', fromNet.length === 5 && fromNet[0].name === 'net 6' && fromNet[4].name === 'net 2');
+  // hide every shown row, then a fair score still makes the board
+  const ids = state.db.prepare("SELECT rowid AS id FROM scores WHERE game = 'plane' AND hidden = 0").all().map((r) => r.id);
+  for (const id of ids) await call(`/api/scores/${id}`, { method: 'DELETE', headers: { authorization: 'Bearer s3cret-token' } });
+  const tkH = (await (await call('/api/scores/start', { method: 'POST', body: { game: 'plane' }, ip: '198.51.100.140' })).json()).ticket;
+  clock += 20e3;
+  j = await (await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: tkH, score: 50, name: 'after the purge' }, ip: '198.51.100.140' })).json();
+  check('hidden rows take no place: a fair score still lands', j.top.length === 1 && j.top[0].name === 'after the purge');
+  // limits outlive hibernation: a fresh object on the same storage remembers them
+  let slowed = false;
+  for (let i = 0; i < 62 && !slowed; i++) slowed = (await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: 'nope', score: 5, name: 'spam' }, ip: '198.51.100.141' })).status === 429;
+  check('posting scores is rate-limited per network', slowed);
+  room = new SiteRoom(state, { ADMIN_TOKEN: 's3cret-token' });
+  check('...and the limit holds after hibernation', (await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: 'nope', score: 5, name: 'spam' }, ip: '198.51.100.141' })).status === 429);
+  // lookalike letters do not get round the reserved names
+  for (const name of ['Cаmron', 'Camrοn', 'ᴄᴀᴍʀᴏɴ', 'аdmin', 'c4mr0n']) {
+    const tkL = (await (await call('/api/scores/start', { method: 'POST', body: { game: 'plane' }, ip: '198.51.100.142' })).json()).ticket;
+    clock += 20e3;
+    const r = await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: tkL, score: 9, name }, ip: '198.51.100.142' });
+    check(`a reserved name in disguise is refused: ${name}`, r.status === 400 && (await r.json()).error === 'that name is taken');
+  }
+  // an old round says so
+  const tkO = (await (await call('/api/scores/start', { method: 'POST', body: { game: 'plane' }, ip: '198.51.100.143' })).json()).ticket;
+  clock += 3 * HOUR;
+  const ro = await call('/api/scores', { method: 'POST', body: { game: 'plane', ticket: tkO, score: 9, name: 'late' }, ip: '198.51.100.143' });
+  check('a round past its time says it is too old (or was pruned)', ro.status === 400 && /too old|no ticket/.test((await ro.json()).error));
+}
 
 // ---------- misc ----------
 check('no SITE binding -> 503', (await call('/api/stats', { target: {} })).status === 503);

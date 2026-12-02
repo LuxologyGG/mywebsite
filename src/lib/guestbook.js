@@ -9,7 +9,7 @@
  * problems say "name", so the form can point at the right field.
  */
 
-import { isCleanText } from "./profanity.js";
+import { isCleanText, fold, deLeet } from "./profanity.js";
 
 /** The only reactions the API accepts, in display order. */
 export const REACTIONS = Object.freeze(["🩸", "🧠", "🔥", "🫀", "✨", "☕"]);
@@ -79,7 +79,6 @@ const LINK_PATTERNS = [
   /\bwww\d{0,3}\./i,
   /\b[a-z0-9][a-z0-9-]*\.[a-z]{2,}\/\S/i, // domain with a path: t.me/x, bit.ly/x
   /\b[a-z0-9-]+\s*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|\{dot\})\s*[a-z]{2,}\b/i, // example[.]com
-  /\b[a-z0-9-]{2,}\s+dot\s+(?:com|net|org|io|gg|ly|xyz|ru|app|dev|tv|info)\b/i, // example dot com
   /\b[a-z0-9-]{2,}\s*\.\s+(?:com|xyz)\b|\b[a-z0-9-]{2,}\s+\.\s*(?:com|xyz)\b/i, // example . com
   /\b(?:\d{1,3}\.){3}\d{1,3}\b/, // bare IPv4
   /[^\s@]+@[^\s@]+\.[a-z]{2,}\b/i, // email addresses
@@ -155,7 +154,8 @@ export function isZalgo(text) {
       if (LETTER.test(ch)) letters++;
     }
   }
-  return marks >= 6 && marks >= letters * 0.5;
+  // more marks than letters: no written language needs that (Yoruba, Vietnamese stay well under)
+  return marks >= 8 && marks > letters;
 }
 
 // ---------------------------------------------------------------- names
@@ -165,7 +165,8 @@ const RESERVED_NAMES = new Set([
   "camron", "camronfarjami", "farjami", "camr", "camrone", "admin", "administrator", "moderator",
   "mod", "mods", "owner", "system", "official", "staff",
 ]);
-const nameKey = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// a reserved name is the same name in lookalike letters (Cyrillic а, small caps, c4mr0n): fold them first
+const nameKey = (s) => deLeet(fold(s)).replace(/[^a-z0-9]/g, "");
 
 /**
  * Validates a name a visitor typed (the guestbook's, or anywhere else a

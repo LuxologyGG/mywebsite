@@ -51,7 +51,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   // (one floor, two floors: a plural unit loses its s at exactly one)
   const fmt = format || ((n) => { const r = Math.round(n); const u = unit && r === 1 && unit.endsWith('s') ? unit.slice(0, -1) : unit; return `${r.toLocaleString('en-US')}${u ? ` ${u}` : ''}`; });
   let state = 'idle', score = 0, best = readBest(id), opener = null, dead = false, overAt = 0, resT = 0, howT = 0;
-  let ticketP = null, top = null, boardTok = 0; // this round's ticket; the board's #1, for the HUD
+  let ticketP = null, top = null, boardTok = 0, typed = false, signing = false; // this round's ticket; the board's #1, for the HUD
   const better = (a, b) => (b == null ? true : lowerIsBetter ? a < b : a > b);
   // the result holds for a beat: the key or tap that ended a round must not start the next
   const settled = () => state !== 'over' || performance.now() - overAt > 650;
@@ -118,21 +118,22 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     // you made it: a box for your name (on a computer it takes the keys at once; on a phone it waits for a tap)
     bInput.value = savedName();
     bErr.textContent = '';
+    typed = false;
     bForm.hidden = false;
     rKick.textContent = rKick.textContent === 'new best' ? 'new best · you made the board' : 'you made the board';
     rHint.textContent = fine() ? 'enter to sign it, esc to leave' : 'add your name, or tap outside to go again';
-    clearTimeout(resT);
-    if (fine()) requestAnimationFrame(() => { if (!bForm.hidden && state === 'over') bInput.focus({ preventScroll: true }); });
-    else rearm();
+    if (fine()) requestAnimationFrame(() => { if (!bForm.hidden && state === 'over' && !dead) bInput.focus({ preventScroll: true }); });
+    rearm(3000); // a little longer to sign; once a name is being typed, it waits
   }
   // the result goes by itself, unless someone is signing the board
-  function rearm() {
+  function rearm(extra = 0) {
     clearTimeout(resT);
+    if (dead) return;
     resT = setTimeout(() => {
-      if (state !== 'over') return;
-      if (!bForm.hidden && (document.activeElement === bInput || bInput.value.trim())) { rearm(); return; }
+      if (dead || state !== 'over') return;
+      if (!bForm.hidden && (signing || (typed && (document.activeElement === bInput || bInput.value.trim())))) { rearm(); return; }
       api.close();
-    }, RESULT_MS);
+    }, RESULT_MS + extra);
   }
   function hideBoard() {
     boardTok++;
@@ -233,6 +234,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       dead = true;
       boardTok++;
       clearTimeout(resT); clearTimeout(howT);
+      setState('idle'); // (a blur from the box going away must not re-arm anything)
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('focusin', onFocusIn);
@@ -265,6 +267,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     if (inPalette(e)) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); api.close(); return; }
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target === bInput) return; // typing a name: the box's own keys (Enter signs)
     const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (!settled()) { take(); return; }
     const onControl = !!e.target.closest?.('button, a, input, textarea, select, [contenteditable]');
@@ -275,27 +278,34 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
   xBtn.addEventListener('click', () => api.close());
   bForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (signing || dead) return; // (Enter twice is one signing)
     const name = bInput.value.trim();
     if (!name) { bErr.textContent = 'a name, please'; return; }
-    const t = await ticketP;
-    if (!t || state !== 'over') return;
+    const my = boardTok; // this result: a reply that comes back after "go again" belongs to no one
+    signing = true;
     bForm.classList.add('busy');
-    const r = await sign(id, t, score, name);
+    const t = await ticketP;
+    const r = t ? await sign(id, t, score, name) : { ok: false, error: 'that round has no ticket' };
+    signing = false;
     bForm.classList.remove('busy');
-    if (state !== 'over') return;
+    if (dead || my !== boardTok || state !== 'over') return;
     if (!r.ok) { bErr.textContent = r.error; return; }
     saveName(name);
     ticketP = Promise.resolve(null); // spent
     bForm.hidden = true; bErr.textContent = '';
     if (document.activeElement === bInput) bInput.blur();
     renderBoard(r.board, { flash: true });
-    rKick.textContent = r.board.you ? `#${r.board.you.rank} on the board` : 'on the board';
+    // (a row can be gone by the time the board comes back: one network keeps five places, and the
+    // room trims the rest. Say so rather than claim a place that is not there.)
+    const you = r.board.you;
+    rKick.textContent = you ? `#${you.rank} on the board` : 'not on the board this time';
     rHint.textContent = fine() ? 'click or press space to go again' : 'tap to go again';
-    said.textContent = `Signed. You are number ${r.board.you?.rank ?? ''} on the ${title} leaderboard.`;
-    sfx.play('coin', { pitch: 1.2 });
+    said.textContent = you ? `Signed. You are number ${you.rank} on the ${title} leaderboard.` : `Signed, but the score is not on the ${title} leaderboard.`;
+    if (you) sfx.play('coin', { pitch: 1.2 });
     rearm();
   });
-  bInput.addEventListener('blur', () => { if (state === 'over' && !bForm.hidden) rearm(); });
+  bInput.addEventListener('input', () => { typed = true; });
+  bInput.addEventListener('blur', () => { if (!dead && state === 'over' && !bForm.hidden) rearm(); });
   // a tap on the result goes again; a tap on the pause resumes
   layer.addEventListener('click', (e) => {
     // (a click on the arcade's own layer never reaches the room under it: a map that read it as a

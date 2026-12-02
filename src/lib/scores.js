@@ -23,13 +23,14 @@ export const BOARD_SIZE = 10; // rows a board shows
 export const KEEP = 50; // rows kept per game
 export const BOARD_NAME_MAX = 16;
 export const TICKET_TTL_MS = 2 * 60 * 60 * 1000;
+export const PER_NETWORK = 5; // places one IP can hold on a game's board
 
 /* What each game can give, and the least time (ms) a round needs to earn a score. */
 export const GAMES = Object.freeze({
-  keepy: { max: 5000, minMs: (s) => 600 + s * 110 }, // a bump every 0.11 s at the very most
+  keepy: { max: 5000, minMs: (s) => 600 + s * 85 }, // a bump every 0.09 s at the very most (the game's own limit)
   tower: { max: 2000, minMs: (s) => 600 + s * 200 }, // each floor waits for the slider to come round
   plane: { max: 100000, minMs: (s) => 1200 + s * 12 }, // about 80 metres a second at the very most
-  pins: { max: 5000, minMs: (s) => (s > 0 ? 2500 : 0) }, // five throws, each one aimed
+  pins: { max: 5000, minMs: (s) => (s > 0 ? 8500 : 0) }, // five throws: each flies half a second and settles
 });
 
 export const isGame = (game) => typeof game === "string" && Object.prototype.hasOwnProperty.call(GAMES, game);
