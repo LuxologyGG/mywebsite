@@ -1,8 +1,8 @@
 /*
  * morph-core.js: cells lift off, scramble through random glyphs in flight, and
- * land as something else. The stage uses it between rooms; the resume uses it
- * between entries. Matching is by angle around a centre, so one shape seems to
- * pour into the next instead of cross-fading.
+ * land as something else. The stage uses it between rooms. Matching is by
+ * angle around a centre, so one shape seems to pour into the next instead of
+ * cross-fading.
  */
 
 import { gi, grey } from '../field/engine.js';
