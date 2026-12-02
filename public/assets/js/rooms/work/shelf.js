@@ -136,6 +136,8 @@ export function mountShelf(view, ctx, { onPlay }) {
   let focus = asked >= 0 ? asked : remembered;
   const still = () => reduced();
   let paused = false;
+  let playT = 0; // a poke's beat before the arcade opens
+  const playSoon = (at) => { clearTimeout(playT); playT = setTimeout(() => { if (!paused) onPlay?.(at); }, reduced() ? 0 : 170); };
 
   // ── the page's heading, the pinned name, the stage everything sits on ──
   const heading = h('h1', { class: 'sr-only', 'data-focus': '', tabindex: '-1' }, 'Work');
@@ -478,7 +480,7 @@ export function mountShelf(view, ctx, { onPlay }) {
       if (k < 0 || paused) return;
       const sl = slots[k];
       poke(k, sl.box, g, ev.clientX, ev.clientY);
-      if (sl.blank || k === focus) onPlay?.({ x: ev.clientX, y: ev.clientY });
+      if (sl.blank || k === focus) playSoon({ x: ev.clientX, y: ev.clientY });
       else goTo(k);
     });
     cards.forEach(({ btn, title }, i) => {
@@ -716,7 +718,7 @@ export function mountShelf(view, ctx, { onPlay }) {
       if (k < 0 || paused) return;
       poke(k, cards[k].box, g, ev.clientX, ev.clientY);
       wake(k);
-      onPlay?.({ x: ev.clientX, y: ev.clientY });
+      playSoon({ x: ev.clientX, y: ev.clientY });
     });
     L.on(chip, 'click', () => { const r = chip.getBoundingClientRect(); onPlay?.({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); });
 
@@ -790,6 +792,7 @@ export function mountShelf(view, ctx, { onPlay }) {
     },
     destroy() {
       unidle(pumpId); pumpId = 0;
+      clearTimeout(playT);
       screens.stop();
       layout?.destroy(); layout = null;
       springs.destroy();

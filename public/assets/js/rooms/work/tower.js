@@ -298,6 +298,12 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
       if (clock - p.t0 > (still ? 0.35 : p.ttl)) { parts.splice(i, 1); continue; }
       if (still) continue;
       p.vy += g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      // the ground plank is solid: a piece that reaches it bounces (less each time) and settles
+      if (p.y > -0.5 && p.vy > 0 && (p.hops || 0) < 3) {
+        p.y = -0.5; p.vy *= -(0.42 - (p.hops || 0) * 0.12); p.vx *= 0.55; p.va *= 0.45; p.hops = (p.hops || 0) + 1;
+        if (p.hops === 3) { p.vy = 0; p.vx = 0; p.va = 0; p.a = Math.round(p.a / (Math.PI / 2)) * (Math.PI / 2); }
+      }
+      if (p.hops === 3) { p.y = -0.5; p.vy = 0; }
       if (p.y - camY > viewRows + 4) parts.splice(i, 1);
     }
     for (let i = rings.length - 1; i >= 0; i--) if (clock - rings[i].t0 > 0.5) rings.splice(i, 1);

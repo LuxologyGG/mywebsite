@@ -613,9 +613,10 @@ function blit(e, s, t) {
       }
     }
   }
-  if (litRows < R) return; // effects wait until the screen is fully on
-  if (s.lens > 0.02 && s.lp) lens(e, s, b, lit, cB, rB);
-  if (s.rips.length) ripples(e, s, b, t, cB, rB);
+  // the glow and the rings touch only rows that are on (a screen still powering on keeps its scan)
+  const rL = Math.min(rB, litRows);
+  if (s.lens > 0.02 && s.lp && rL > 0) lens(e, s, b, lit, cB, rL);
+  if (s.rips.length && rL > 0) ripples(e, s, b, t, cB, rL);
 }
 
 /* Under the pointer: a lit screen glows (its cells a few steps brighter, the empty glass warming),

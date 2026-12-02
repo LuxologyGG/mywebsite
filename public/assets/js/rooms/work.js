@@ -41,7 +41,13 @@ export default {
     view.append(sec);
     const timeline = mountTimeline(sec, ctx);
     view.append(nextRoom('work'));
-    tower = createTower(view, { cells: ctx.cells, onOpen: () => shelf.pause(true), onClose: () => shelf.pause(false) });
+    let holdT = 0;
+    tower = createTower(view, {
+      cells: ctx.cells,
+      // the shelf holds still once the arcade covers it (a poke's ring plays out while it fades in)
+      onOpen: () => { clearTimeout(holdT); holdT = setTimeout(() => shelf.pause(true), 320); },
+      onClose: () => { clearTimeout(holdT); shelf.pause(false); },
+    });
 
     // /work?play=tower opens the start card once the room has settled in
     const wantPlay = new URLSearchParams(location.search).get('play') === 'tower';
@@ -51,7 +57,7 @@ export default {
     live = me;
     return () => {
       if (live === me) live = null;
-      unwait();
+      unwait(); clearTimeout(holdT);
       tower.destroy();
       timeline.destroy();
       shelf.destroy();
