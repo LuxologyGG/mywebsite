@@ -29,7 +29,7 @@ html[data-theme='light'] .v-now {
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: calc(100svh - var(--frame-h));
-  padding: clamp(120px, 19vh, 210px) var(--gutter) 40px;
+  padding: clamp(120px, 19vh, 210px) var(--gutter) 64px;
 }
 /* the open sky is a toy: it takes a click */
 .nw-stage.sky-on { cursor: pointer; }
@@ -122,6 +122,17 @@ html[data-theme='light'] .v-now {
 }
 .nb-copy:not(.done):hover .t { --tile-a: color-mix(in srgb, var(--ink) 22%, var(--accent)); --tile-b: color-mix(in srgb, var(--ink) 10%, var(--accent)); }
 .nb-mail:focus-visible, .nb-copy:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 5px; }
+
+/* the way down to the guestbook, at the foot of the first screen (desktop) */
+.nw-down {
+  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 1;
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
+  transition: color .15s;
+}
+.nw-down:hover { color: var(--ink); }
+.nw-down i { font-style: normal; color: var(--accent); animation: nw-bob 2.2s ease-in-out infinite; }
+@keyframes nw-bob { 0%, 100% { translate: 0 -2px; } 50% { translate: 0 3px; } }
 
 /* elsewhere: plain links under the board */
 .nw-so { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 30px; margin-top: 22px; }
@@ -280,6 +291,7 @@ html[data-theme='light'] .v-now {
 
 @media (prefers-reduced-motion: reduce) {
   .nw-art, .gr-e, .gb-card::before { transition: none; }
+  .nw-down i { animation: none; }
 }
 
 /* ── phones: each board row is a block (label above value), tiles 11 x 17, the sky only above the
@@ -303,6 +315,7 @@ html[data-theme='light'] .v-now {
   .nb-prog { left: 0; }
   .nb-mail::before, .nb-copy::before { inset: -14px -2px; }
   .nw-so { gap: 0 22px; margin-top: 14px; }
+  .nw-down { display: none; }
   .nw-so a { height: 44px; font-size: 15px; }
 
   .gb { grid-template-areas: 'head' 'atlas' 'form' 'notes'; gap: 0; padding: 64px 0 0; scroll-margin-top: 6px; }

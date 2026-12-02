@@ -106,7 +106,9 @@ export default {
     const sky = h('div', { class: 'nw-sky', 'aria-hidden': 'true' });
     const so = h('nav', { class: 'nw-so', 'aria-label': 'Elsewhere' },
       ...SOCIALS.map((s) => h('a', { href: s.href, target: '_blank', rel: 'noopener' }, s.label)));
-    const stage = h('div', { class: 'nw-stage' }, sky, board, so);
+    // below the fold there is more: a small way down to it
+    const down = h('a', { class: 'nw-down', href: '#guestbook' }, h('span', { text: 'the guestbook' }), h('i', { 'aria-hidden': 'true', text: '↓' }));
+    const stage = h('div', { class: 'nw-stage' }, sky, board, so, down);
     const bookSec = h('section', { id: 'guestbook', class: 'part part-guestbook' });
     view.append(stage, bookSec, nextRoom('now'));
 
@@ -412,7 +414,7 @@ export default {
     };
     const onMove = (e) => {
       if (!sk || e.pointerType !== 'mouse') return;
-      const p = e.target.closest('.nw-board, .nw-so') ? null : inSky(e);
+      const p = e.target.closest('.nw-board, .nw-so, .nw-down') ? null : inSky(e);
       sk.hover(p?.x ?? null, p?.y);
       stage.classList.toggle('sky-on', !!p);
     };
