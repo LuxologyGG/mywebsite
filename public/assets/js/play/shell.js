@@ -42,8 +42,12 @@ export function readBest(id) {
 
 export function gameShell(host, { id, title, how = '', unit = '', format = null, lowerIsBetter = false, onStart, onStop, onPause, onResume } = {}) {
   const fmt = format || ((n) => `${Math.round(n).toLocaleString('en-US')}${unit ? ` ${unit}` : ''}`);
-  let state = 'idle', score = 0, best = readBest(id), opener = null, countT = 0, dead = false;
+  let state = 'idle', score = 0, best = readBest(id), opener = null, countT = 0, dead = false, overAt = 0;
   const better = (a, b) => (b == null ? true : lowerIsBetter ? a < b : a > b);
+  // the game-over card holds for a beat: the key or tap that ended a round must not skip it
+  const settled = () => state !== 'over' || performance.now() - overAt > 650;
+  // keys typed into the command palette (open over a game) are the palette's
+  const inPalette = (e) => !!e.target?.closest?.('[data-cmdk]');
 
   const nScore = h('b', { class: 'gs-n', text: '0' });
   const nBest = h('span', { class: 'gs-b' });
@@ -117,6 +121,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       sfx.play('pop');
       document.addEventListener('keydown', onKey, true);
       document.addEventListener('visibilitychange', onVis);
+      document.addEventListener('focusin', onFocusIn);
     },
     start() { if (state === 'card' || state === 'over') countdown(); },
     score(n, { quiet = false } = {}) {
@@ -130,6 +135,8 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       if (state !== 'play' && state !== 'pause') return;
       score = sc;
       setState('over');
+      overAt = performance.now();
+      count.textContent = '';
       const fresh = better(sc, best) && (lowerIsBetter || sc > 0);
       if (fresh) {
         best = sc;
@@ -153,7 +160,13 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       count.textContent = '';
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('focusin', onFocusIn);
       onStop?.(api);
+      // a game the URL opened (?play=...) is over now: a reload or Back shows the room, not the card again
+      try {
+        const q = new URLSearchParams(location.search);
+        if (q.has('play')) { q.delete('play'); const s = q.toString(); history.replaceState(history.state, '', `${location.pathname}${s ? `?${s}` : ''}${location.hash}`); }
+      } catch { /* history is not ours to change */ }
       if (!dead && opener?.isConnected) opener.focus?.({ preventScroll: true });
     },
     destroy() {
@@ -163,6 +176,7 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       clearTimeout(countT);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('focusin', onFocusIn);
       if (was !== 'idle') { try { onStop?.(api); } catch (e) { console.error(e); } }
       layer.remove();
     },
@@ -181,19 +195,27 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
     onResume?.(api);
   }
   function onVis() { if (document.hidden) pause(); }
+  // the palette opened over a round: hold the round until the player is back
+  function onFocusIn(e) { if (state === 'play' && inPalette(e)) pause(); }
+  /* Esc leaves; Enter or Space starts from a card and resumes a pause. A key the shell uses stops here,
+   * so a game's own key handler never also acts on it (a resume is not a throw). */
   function onKey(e) {
+    if (inPalette(e)) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); api.close(); return; }
-    if ((state === 'card' || state === 'over') && (e.key === 'Enter' || e.key === ' ') && e.target === document.body) { e.preventDefault(); countdown(); }
-    if (state === 'pause' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); resume(); }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (!settled()) { take(); return; }
+    if ((state === 'card' || state === 'over') && e.target === document.body) { take(); if (!e.repeat) countdown(); return; }
+    if (state === 'pause' && !e.target.closest?.('button, a')) { take(); if (!e.repeat) resume(); }
   }
 
-  goBtn.addEventListener('click', () => countdown());
+  goBtn.addEventListener('click', () => { if (settled()) countdown(); });
   quitBtn.addEventListener('click', () => api.close());
   xBtn.addEventListener('click', () => api.close());
   // tap anywhere on the scrim (not the card) also starts, the way arcade screens do
   layer.addEventListener('click', (e) => {
     if (e.target !== layer) return;
-    if (state === 'card' || state === 'over') countdown();
+    if ((state === 'card' || state === 'over') && settled()) countdown();
     else if (state === 'pause') resume();
   });
 

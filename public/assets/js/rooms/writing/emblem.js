@@ -111,15 +111,16 @@ export function createEmblem(el, G, { align = 'left', pad = 28, size = 1 } = {})
     ptr.x = x; ptr.y = y; ptr.t = now; ptr.on = true;
     wake();
   }
-  function onLeave() { ptr.on = false; ptr.x = ptr.y = -1e4; }
+  function onLeave() { ptr.on = false; ptr.x = ptr.y = -1e4; wake(); }
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerleave', onLeave);
 
   function tick(t, dt) {
     dt = Math.min(dt, 1 / 30);
-    let moving = false;
+    let moving = false, still = true; // still: nothing changed this frame, even if glyphs are held off home
     const R = 36;
     for (const p of parts) {
+      const lit0 = p.lit;
       if (ptr.on) {
         const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy;
         if (d2 < R * R) {
@@ -138,6 +139,7 @@ export function createEmblem(el, G, { align = 'left', pad = 28, size = 1 } = {})
       const off = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy);
       p.lit = Math.max(0, p.lit - dt * 1.6);
       if (off > 0.25 || Math.abs(p.vx) + Math.abs(p.vy) > 4 || Math.abs(p.r) > 0.01 || p.lit > 0) moving = true;
+      if (Math.abs(p.vx) + Math.abs(p.vy) > 2 || Math.abs(p.vr) > 0.05 || Math.abs(p.lit - lit0) > 0.002) still = false;
       else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; p.r = 0; p.vr = 0; }
     }
     for (let i = gone.length - 1; i >= 0; i--) {
@@ -151,6 +153,8 @@ export function createEmblem(el, G, { align = 'left', pad = 28, size = 1 } = {})
     ptr.vx *= 0.8; ptr.vy *= 0.8;
     paint();
     if (!moving && !ptr.on) surf.pause();
+    // the pointer resting on the mark: once the glyphs it holds off have stopped, so does the canvas (a move wakes it)
+    else if (ptr.on && still && !gone.length && Math.abs(ptr.vx) + Math.abs(ptr.vy) < 1) surf.pause();
   }
 
   function paint() {

@@ -613,6 +613,8 @@ export function createTower(view, { cells, onOpen, onClose } = {}) {
   function onKey(ev) {
     if (!game || game.state === 'idle') return;
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    // typed into the palette, or a key the shell already used (a resume is not a drop)
+    if (ev.defaultPrevented || ev.target.closest?.('[data-cmdk]')) return;
     const k = ev.key;
     if (game.state === 'play' && (k === ' ' || k === 'ArrowDown' || k === 'Enter') && !ev.target.closest?.('.gs-x')) {
       ev.preventDefault();

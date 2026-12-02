@@ -53,6 +53,7 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
   let W = 0, H = 0, dpr = 1, PXM = 9, viewM = 100, SR = { left: 0, top: 0 };
   let phase = 'off'; // off | intro | ready | aim | fly | land | done
   let world = null, paused = false, scroll0 = 0;
+  let thinWorld = false, skyWords = null; // the world was built before the essays came; the words in the sky this round
   const plane = makePlane(0, THROW.y);
   const cam = { x: 0 };
   let aim = { ang: THROW.ang0, pow: THROW.power0 };
@@ -111,7 +112,10 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
 
   /* ── a round ── */
   function newRound() {
-    world ||= makeWorld(SESSION_SEED, { words: words(), marks: signs() });
+    // the world is built from the essays' words; one built before the feed landed is built again once it has
+    const ws = words();
+    if (!world || (thinWorld && ws.length)) { world = makeWorld(SESSION_SEED, { words: ws, marks: signs() }); thinWorld = !ws.length; }
+    skyWords = ws;
     for (const s of world.stars) s.got = false;
     aim = { ang: THROW.ang0, pow: THROW.power0 };
     Object.assign(plane, makePlane(0, THROW.y));
@@ -211,11 +215,12 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
   const onKey = (e) => {
     if (phase === 'off') return;
     const k = e.key;
+    const taken = e.defaultPrevented; // the shell used this key (a resume is not a throw)
     const onControl = e.target.closest?.('button, a, input, textarea, select');
     if (phase === 'intro' && k === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); return; }
     if (SCROLLERS.includes(k) && !onControl) e.preventDefault();
     if (game.state !== 'play') return;
-    if (k === ' ' && !onControl && !e.repeat && phase === 'aim') { throwIt(THROW.power0, aim.ang); return; }
+    if (k === ' ' && !onControl && !e.repeat && !taken && phase === 'aim') { throwIt(THROW.power0, aim.ang); return; }
     if (k === 'ArrowUp') { keys.up = true; if (phase === 'aim') keyAim = true; }
     if (k === 'ArrowDown') { keys.down = true; if (phase === 'aim') keyAim = true; }
   };
@@ -392,7 +397,7 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
   /* the word written in the ground where the plane came down */
   function wordAt(x) {
     // the first row of words under the surface where it came down, read out to the spaces either side
-    const wc = Math.floor((x * PXM) / 7), r = Math.floor(sy(world.ground(x)) / 11) + 1;
+    const wc = Math.floor((x * PXM) / 7), r = Math.max(0, Math.floor(sy(world.ground(x)) / 11) + 1);
     if (textAt(wc, r) === ' ') return wordAt(x + 7 / PXM);
     let a = wc, b = wc, guard = 0;
     while (textAt(a - 1, r) !== ' ' && guard++ < 40) a--;
@@ -564,7 +569,7 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
       G.draw(g, Math.abs(slope) > 0.09 ? '.' : Math.abs(slope) > 0.03 ? '-' : '\'', 'ink-4', x * D, (H - hgt + shy) * D, { alpha: 0.5 });
     }
     // clouds: the titles' words, high and slow (parallax: half the camera's speed, and a breeze)
-    const list = words();
+    const list = skyWords?.length ? skyWords : (skyWords = words()); // kept once the essays are in
     if (list.length) {
       const gap = 280, base = camPx * 0.45 + clock * 9;
       for (let i = Math.floor((base - 240) / gap); i <= Math.floor((base + W + 40) / gap); i++) {
@@ -742,6 +747,7 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
       if (!built) return;
       finish(true);
       game.destroy();
+      drive.remove();
       timers.forEach((t) => clearTimeout(t));
       ro.disconnect();
       cv.destroy();

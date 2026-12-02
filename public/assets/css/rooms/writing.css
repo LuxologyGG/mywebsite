@@ -221,7 +221,7 @@
 
 /* ── the game: a stage over the page, under the frame ── */
 html.pl-open .frame { background: var(--bg); border-bottom-color: var(--line); }
-.pl { position: fixed; left: 0; right: 0; top: var(--frame-h); bottom: var(--bar-h); z-index: 50; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .2s cubic-bezier(.2, 0, 0, 1); touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+.pl { position: fixed; left: 0; right: 0; top: calc(var(--frame-h) + env(safe-area-inset-top)); bottom: var(--bar-h); z-index: 50; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .2s cubic-bezier(.2, 0, 0, 1); touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
 .pl[hidden] { display: none; }
 .pl.is-on { opacity: 1; }
 .pl:active { cursor: grabbing; }

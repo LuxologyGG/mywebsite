@@ -51,6 +51,8 @@ html.stage-hot .h-room { cursor: grab; }
 .h-chip.hot, .h-chip:hover { animation-duration: .9s; }
 .h-chip:hover { box-shadow: 0 10px 26px -8px var(--accent); }
 .h-room.playing .h-sub, .h-room.playing .h-fig, .h-room.playing .h-chipw { opacity: 0; pointer-events: none; }
+/* during a round he is only an obstacle: taps on the ball near his head reach the ball */
+.h-room.playing .h-face { pointer-events: none; }
 
 /* ── the game's space: under the frame, above the phone bar ── */
 .h-arena { position: absolute; left: 0; right: 0; top: calc(var(--frame-h) + env(safe-area-inset-top)); bottom: var(--bar-h); z-index: 6; pointer-events: none; }

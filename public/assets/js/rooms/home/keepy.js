@@ -16,7 +16,7 @@ import { gameShell } from '../../play/shell.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
 import { addSurface } from '../../field/loop.js';
-import { reduced } from '../../core/util.js';
+import { reduced, fine } from '../../core/util.js';
 import { clamp, mix } from '../../field/sdf.js';
 import { red } from '../../field/engine.js';
 
@@ -37,15 +37,23 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
   const game = gameShell(arena, {
     id: 'keepy',
     title: 'keepy-uppy',
-    how: 'tap it to bump it up. walls bounce, the floor wins.',
+    how: fine() ? 'click it or press space to bump it up. walls bounce, the floor wins.' : 'tap it to bump it up. walls bounce, the floor wins.',
     unit: 'bumps',
     onStart: start,
     onStop: stop,
     onPause() { emit('pause'); },
   });
 
-  // reduced motion: the stage draws only on demand, so while a game is up it draws itself
-  const drive = addSurface(arena, () => { if (game.state !== 'idle') stage.redraw(); }, { fps: 60 });
+  // reduced motion: the stage draws only on demand, so the game draws it while the ball moves (the
+  // 3-2-1, the round, and a moment after a card comes up while it settles), then rests
+  let drawnState = '', settleUntil = 0;
+  const drive = addSurface(arena, () => {
+    const s = game.state;
+    if (s === 'idle') return;
+    const t = performance.now();
+    if (s !== drawnState) { drawnState = s; settleUntil = t + 1200; }
+    if (s === 'count' || s === 'play' || t < settleUntil) stage.redraw();
+  }, { fps: 60 });
   drive.pause();
 
   /* the card is up: wait just under it, bobbing. The 3-2-1: float up to where the round starts */
@@ -198,7 +206,8 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     emit('lose', { bumps, best: best == null || bumps > best });
     clearTimeout(overT);
     overT = setTimeout(() => {
-      if (game.state !== 'play') return;
+      // a hidden tab pauses the shell: the round is still over
+      if (game.state !== 'play' && game.state !== 'pause') return;
       game.over({ score: bumps, line: lineFor(bumps) });
       if (bumps > 0 && (best == null || bumps > best)) emit('best', bumps);
     }, reduced() ? 250 : 700);
@@ -216,8 +225,19 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
     emit('start');
   }
 
+  /* keys: Space or up bumps it straight up from underneath */
+  function onKey(e) {
+    if (game.state !== 'play' || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key !== ' ' && e.key !== 'ArrowUp') return;
+    if (e.target.closest?.('button, a, input, textarea, select, [data-cmdk]')) return;
+    e.preventDefault();
+    const b = scene.body;
+    bump({ clientX: b.x, clientY: b.y + b.r * 0.35, pointerType: 'key' });
+  }
+
   function stop() {
     clearTimeout(overT);
+    document.removeEventListener('keydown', onKey);
     scene.squash(0);
     scene.setController(null);
     drive.pause();
@@ -232,11 +252,13 @@ export function keepy(arena, scene, { stage, on = {} } = {}) {
       if (game.state !== 'idle') return;
       scene.setController(serve);
       game.open();
+      document.addEventListener('keydown', onKey);
       if (reduced()) drive.resume();
       emit('open');
     },
     destroy() {
       clearTimeout(overT);
+      document.removeEventListener('keydown', onKey);
       game.destroy();
       drive.remove();
     },

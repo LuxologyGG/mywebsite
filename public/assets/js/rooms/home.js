@@ -144,11 +144,13 @@ export default {
     });
     stage.setScene(scene);
 
+    // faded out during a round (see .h-room.playing): out of the tab order too
+    const faded = [left.querySelector('.h-sub'), fig, chipW].filter(Boolean);
     kp = keepy(arena, scene, {
       stage,
       on: {
         obstacles,
-        open: () => { room.classList.add('playing'); face?.say(any(['ooh, go on', 'you got this', 'my turn next'])); },
+        open: () => { room.classList.add('playing'); for (const el of faded) el.inert = true; face?.say(any(['ooh, go on', 'you got this', 'my turn next'])); },
         start: () => face?.react('wide'),
         ball: (b) => { face?.look(b.x, b.y); nm.touch(b.x, b.y, b.r, Math.hypot(b.vx, b.vy)); },
         bump: ({ bumps, streak }) => {
@@ -160,7 +162,7 @@ export default {
         bonk: (v) => { if (v > 150) face?.react('ko', any(['ow!', 'bonk', 'my head'])); },
         lose: () => face?.react('wince', any(['oof', 'noooo', 'so close', 'ouch'])),
         best: () => { clearTimeout(bestT); bestT = setTimeout(() => face?.react('star', 'new best!'), 450); },
-        close: () => room.classList.remove('playing'),
+        close: () => { room.classList.remove('playing'); for (const el of faded) el.inert = false; },
       },
     });
     chip.addEventListener('click', () => { closeStory(); kp.open(); });

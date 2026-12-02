@@ -60,7 +60,7 @@ export function petScene(topic, hooks = {}) {
   const ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, speed: 0, on: false, moved: 0, samples: [] };
   let ctrl = null;
   let mode = 'roam'; // roam | grab | fling
-  let armed = null, justDragged = false, hovered = false;
+  let armed = null, justDragged = 0, hovered = false; // justDragged: when the last grab ended (ms)
   let near = 0, curious = 0, startle = 0, startleCD = 0, noticed = 0;
   let pet = 0, happy = 0, heartT = 0, purrT = 0, wig = 0;
 
@@ -241,7 +241,7 @@ export function petScene(topic, hooks = {}) {
     const wasGrab = mode === 'grab';
     armed = null;
     if (!wasGrab) return;
-    justDragged = true;
+    justDragged = performance.now();
     body.held = false;
     hooks.onGrab?.(false);
     if (cancelled || reduced()) { mode = 'roam'; body.vx = 0; body.vy = 0; return; }
@@ -473,7 +473,7 @@ export function petScene(topic, hooks = {}) {
     click(stage, e) {
       if (dead) return false;
       if (e.target?.closest?.('.h-face')) return true;
-      if (justDragged) { justDragged = false; return true; }
+      if (performance.now() - justDragged < 350) { justDragged = 0; return true; }
       if (ctrl) return true; // the game reads its own taps on pointerdown
       if (onPet(e.clientX, e.clientY)) {
         body.vy -= 60;

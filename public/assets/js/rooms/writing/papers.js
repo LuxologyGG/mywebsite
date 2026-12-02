@@ -271,7 +271,10 @@ export function mountPapers(sec, ctx, { onPlay } = {}) {
     const first = !sig;
     sig = s;
     here = essayHere;
-    const keep = gel.state.cut >= 0 ? bands[gel.state.cut]?.key : null;
+    // the pinned band and the focused row, by their paper: the baked list and the live one key a work differently
+    const keep = gel.state.cut >= 0 ? bands[gel.state.cut] : null;
+    const fi = rows.findIndex((li) => li.contains(document.activeElement));
+    const focusW = fi >= 0 ? bands[fi]?.w : null;
     bands = next;
     const range = rangeOf(bands);
     gel.setData(bands, range);
@@ -279,9 +282,11 @@ export function mountPapers(sec, ctx, { onPlay } = {}) {
     samples.textContent = `${bands.length} samples`;
     renderLegend();
     makePlates();
-    const at2 = keep ? bands.findIndex((b) => b.key === keep) : -1;
-    gel.set('hover', -1); gel.set('lit', -1); gel.set('cut', at2);
+    const find = (old) => { if (!old) return -1; const k = bands.findIndex((b) => b.key === old.key); return k >= 0 ? k : bands.findIndex((b) => slugOf(b.w) === slugOf(old.w)); };
+    const at2 = find(keep);
+    gel.set('hover', -1); gel.set('lit', -1); gel.set('cut', at2); mark();
     plateFor = -2; syncCite();
+    if (focusW) rows[find({ key: null, w: focusW })]?.querySelector('.rs-pick')?.focus({ preventScroll: true });
     if (first) { hold(); maybeRun(); if (wantFocus) focus(wantFocus); }
   }
 

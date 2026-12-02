@@ -163,9 +163,14 @@ export const markFor = (title) => (RULES.find(([re]) => re.test(title || '')) ||
 const DIM = new Set([...'░▒▓·:~']);
 
 /* Lines of the mark, trimmed of the leading newline, with its size in cells. */
+const SHAPES = new Map();
 export function shapeOf(id) {
-  const lines = (MARKS[id] || MARKS.asterism).replace(/^\n/, '').split('\n');
-  const w = Math.max(...lines.map((l) => [...l].length));
-  return { lines, w, h: lines.length };
+  let s = SHAPES.get(id);
+  if (!s) {
+    const lines = (MARKS[id] || MARKS.asterism).replace(/^\n/, '').split('\n');
+    s = { lines, w: Math.max(...lines.map((l) => [...l].length)), h: lines.length };
+    SHAPES.set(id, s);
+  }
+  return s;
 }
 export const isDim = (ch) => DIM.has(ch);

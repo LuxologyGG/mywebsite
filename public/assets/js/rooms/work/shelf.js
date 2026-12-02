@@ -436,6 +436,8 @@ export function mountShelf(view, ctx, { onPlay }) {
     });
     L.on(railEl, 'pointermove', (ev) => {
       if (paused) return;
+      // the button came up somewhere we did not hear it (off the rail, outside the window)
+      if (press && ev.pointerId === press.id && ev.pointerType === 'mouse' && !(ev.buttons & 1)) { endPress(ev, false); return; }
       if (press && ev.pointerId === press.id) {
         const dx = ev.clientX - press.x, dy = ev.clientY - press.y;
         if (!press.moved) {
@@ -469,6 +471,9 @@ export function mountShelf(view, ctx, { onPlay }) {
     };
     L.on(railEl, 'pointerup', (ev) => endPress(ev, true));
     L.on(railEl, 'pointercancel', (ev) => endPress(ev, false));
+    // let go off the rail: the rail's own handler has run first if it was on it
+    L.on(window, 'pointerup', (ev) => endPress(ev, false));
+    L.on(window, 'pointercancel', (ev) => endPress(ev, false));
     // a drag that ends over a card is not a click on it
     L.on(railEl, 'click', (ev) => { if (dragEnded) { ev.preventDefault(); ev.stopPropagation(); } }, true);
     // pressing on a card should not move focus to it before we know it is a click
