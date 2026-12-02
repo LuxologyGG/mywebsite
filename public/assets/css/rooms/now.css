@@ -1,1 +1,142 @@
-/* now: the room's own layout, desktop first, then phones. */
+/*
+ * now: a split-flap board under Ann Arbor's sky. The board is a solid object
+ * (no text ever sits on the moving sky); its tiles are cards with a lit upper
+ * flap, a darker lower flap and a hairline split across the middle.
+ * Desktop first, then phones.
+ */
+
+.v-now {
+  --tw: 14px; --th: 22px; --tf: 22px;
+  --board: color-mix(in srgb, var(--ink) 3%, var(--bg));
+  --tile-a: color-mix(in srgb, var(--ink) 11%, var(--bg));
+  --tile-b: color-mix(in srgb, var(--ink) 8%, var(--bg));
+  --tile-c: color-mix(in srgb, var(--ink) 16%, var(--bg));
+  --tile-a0: color-mix(in srgb, var(--ink) 7%, var(--bg));
+  --tile-b0: color-mix(in srgb, var(--ink) 5.5%, var(--bg));
+}
+html[data-theme='light'] .v-now {
+  --board: color-mix(in srgb, var(--ink) 2%, var(--bg));
+  --tile-a: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  --tile-b: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  --tile-c: color-mix(in srgb, var(--ink) 14%, var(--bg));
+  --tile-a0: color-mix(in srgb, var(--ink) 4%, var(--bg));
+  --tile-b0: color-mix(in srgb, var(--ink) 6.5%, var(--bg));
+}
+
+.nw-stage {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: calc(100svh - var(--frame-h));
+  padding: clamp(120px, 19vh, 210px) var(--gutter) 40px;
+}
+
+/* the sky: a cell canvas behind the board, sized by the room so the board's top edge lands on a cell row */
+.nw-sky { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; pointer-events: none; }
+.nw-sky canvas { position: absolute; left: 0; top: 0; }
+/* the sky and the record arrive a moment after the board; they fade in rather than pop */
+.nw-sky-cv, .nw-art-cv { animation: nw-in .42s cubic-bezier(.2, 0, 0, 1) both; }
+@keyframes nw-in { from { opacity: 0; } }
+
+/* ── the board ── */
+.nw-board {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 1100px;
+  padding: 30px 36px 16px;
+  background: var(--board);
+  border: 1px solid var(--line-2); border-radius: 8px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), var(--shadow);
+}
+/* four rivets: the board is an object, bolted to the wall */
+.nw-board::before, .nw-board::after {
+  content: ''; position: absolute; left: 12px; right: 12px; height: 5px; pointer-events: none;
+  background:
+    radial-gradient(circle at 2.5px 2.5px, var(--line-2) 1.6px, transparent 2.2px) left / 5px 5px no-repeat,
+    radial-gradient(circle at 2.5px 2.5px, var(--line-2) 1.6px, transparent 2.2px) right / 5px 5px no-repeat;
+}
+.nw-board::before { top: 12px; }
+.nw-board::after { bottom: 12px; }
+.nb-head {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 0 32px;
+  padding-bottom: 22px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-2);
+}
+.v-now .plate-title { font-size: clamp(84px, 9.4vw, 132px); line-height: .74; padding: 0 0 2px; margin-left: -4px; }
+.nb-meta {
+  display: grid; gap: 7px; justify-items: start; align-self: end; padding-bottom: 3px;
+  font: 400 11px/1.1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
+}
+.nb-meta span:first-child { color: var(--ink-2); }
+
+/* the record on the deck: 14 x 14 cells of 11 px */
+.nw-art { position: relative; width: 154px; height: 154px; overflow: hidden; }
+.nw-art canvas { position: absolute; left: 0; top: 0; }
+
+/* rows: each a full run of tiles */
+.nb-rows { list-style: none; margin: 0; padding: 0; }
+.nb-row { position: relative; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.nb-row:last-child { border-bottom: 0; }
+.nb-body { display: block; min-height: var(--th); }
+.nb-line { display: flex; height: var(--th); }
+
+/* one tile: a card in two flaps with a hairline split; on desktop the split
+   also crosses the character, faintly, the way a real flap cuts its letter */
+.t {
+  position: relative; flex: none;
+  width: var(--tw); height: var(--th); overflow: hidden;
+  font: 400 var(--tf)/var(--th) var(--mono); text-align: center; color: var(--ink);
+  background: linear-gradient(var(--tile-a) calc(50% - 1px), var(--split, var(--board)) calc(50% - 1px) 50%, var(--tile-b) 50%);
+  box-shadow: inset 1px 0 var(--board), inset -1px 0 var(--board);
+}
+.t::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 1px; background: var(--split, var(--board)); opacity: .55; }
+.t.b { --tile-a: var(--tile-a0); --tile-b: var(--tile-b0); }
+.t.l { color: var(--ink-3); }
+/* mid-flap, the falling half shows its darker back */
+.t.fl { color: color-mix(in srgb, var(--ink) 34%, var(--bg)); }
+
+/* the song's progress runs along the PLAYING row's lower edge */
+.nb-prog {
+  position: absolute; left: calc(var(--tw) * 12); right: 0; bottom: -1px; height: 1px;
+  background: var(--ink-2); transform: scaleX(0); transform-origin: 0 50%;
+  opacity: 0; transition: opacity .18s cubic-bezier(.2, 0, 0, 1);
+}
+.nb-prog.on { opacity: 1; }
+
+/* WRITE: the address is a mailto link, [COPY] the room's one accent */
+.nb-mail, .nb-copy { position: relative; display: flex; flex: none; border-radius: 2px; }
+.nb-mail::before, .nb-copy::before { content: ''; position: absolute; inset: -6px -1px; }
+.nb-mail:hover .t { --tile-a: var(--tile-c); --tile-b: var(--tile-a); }
+.nb-copy:not(.done) .t {
+  color: var(--bg);
+  --tile-a: var(--accent);
+  --tile-b: color-mix(in srgb, var(--bg) 12%, var(--accent));
+  --split: color-mix(in srgb, var(--bg) 45%, var(--accent));
+}
+.nb-copy:not(.done):hover .t { --tile-a: color-mix(in srgb, var(--ink) 22%, var(--accent)); --tile-b: color-mix(in srgb, var(--ink) 10%, var(--accent)); }
+.nb-mail:focus-visible, .nb-copy:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 5px; }
+
+/* elsewhere: plain links under the board */
+.nw-so { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 30px; margin-top: 22px; }
+.nw-so a { display: inline-flex; align-items: center; height: 36px; font: 500 15px/1 var(--sans); color: var(--ink-3); transition: color .12s; }
+.nw-so a:hover { color: var(--ink); }
+
+/* ── phones: each row is a block (label above value), tiles 11 x 17, the sky only above the board ── */
+@media (max-width: 760px) {
+  .v-now { --tw: 11px; --th: 17px; --tf: 11px; }
+  .nw-stage { min-height: 0; justify-content: flex-start; padding: 104px 12px 8px; }
+  .nw-board { padding: 18px 12px 6px; border-radius: 6px; }
+  .nb-head { grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 14px 12px; padding-bottom: 16px; }
+  .v-now .plate-title { grid-column: 1; grid-row: 1; align-self: end; font-size: 76px; margin-left: -2px; }
+  .nb-meta { grid-column: 1; grid-row: 2; gap: 6px; }
+  .nw-art { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
+  .nb-row { padding: 11px 0 12px; }
+  .nb-line + .nb-line { margin-top: 3px; }
+  .nb-lab { margin-bottom: 6px; }
+  .nb-body { min-height: calc(var(--th) * (1 + var(--lines, 1)) + 6px + 3px * (var(--lines, 1) - 1)); }
+  .t { line-height: 18px; }
+  /* at 11 px a glyph pixel is one screen pixel: the split runs behind the letter, never through it */
+  .t::after { display: none; }
+  .nb-prog { left: 0; }
+  .nb-mail::before, .nb-copy::before { inset: -14px -2px; }
+  .nw-so { gap: 0 22px; margin-top: 14px; }
+  .nw-so a { height: 44px; font-size: 15px; }
+}
