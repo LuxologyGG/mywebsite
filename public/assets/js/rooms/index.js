@@ -14,5 +14,5 @@ export const ROOMS = [
   { ...home, ...meta('home') },
   { ...compose(work, [{ room: resume, id: 'timeline', label: 'Timeline' }]), ...meta('work') },
   { ...compose(writing, [{ room: research, id: 'papers', label: 'Papers' }]), ...meta('writing') },
-  { ...compose(now, [{ room: guestbook, id: 'guestbook', label: 'Guestbook' }]), ...meta('now') },
+  { ...now, ...meta('now') },
 ];

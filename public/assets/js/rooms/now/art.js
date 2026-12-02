@@ -4,6 +4,7 @@
  * glyph pressed into it (the glyph sits at ~42% of the tile, toward the
  * background). A new record flips in row by row, like the board around it.
  * With nothing playing, or art that cannot be read, it is a vinyl at rest.
+ * Poke it and it flips over again (a vinyl turns, so its glint moves).
  */
 
 import { gi, grey } from '../../field/engine.js';
@@ -56,7 +57,7 @@ function sample(img) {
 }
 
 export function createArt(el, { cells }) {
-  let cur = vinyl(0), next = null, t0 = 0, key = 'vinyl:0', token = 0;
+  let cur = vinyl(0), next = null, t0 = 0, key = 'vinyl:0', token = 0, isVinyl = true, turn = 0;
 
   function draw(e) {
     const light = e.isLight;
@@ -96,6 +97,7 @@ export function createArt(el, { cells }) {
       if (k === key) return;
       key = k;
       const my = ++token;
+      isVinyl = !url;
       if (!url) { flip(vinyl(seedFrom(name))); return; }
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -103,11 +105,17 @@ export function createArt(el, { cells }) {
       img.onload = () => {
         if (my !== token) return;
         let grid;
-        try { grid = sample(img); } catch { grid = vinyl(seedFrom(name)); }
+        try { grid = sample(img); } catch { grid = vinyl(seedFrom(name)); isVinyl = true; }
         flip(grid);
       };
-      img.onerror = () => { if (my === token) flip(vinyl(seedFrom(name))); };
+      img.onerror = () => { if (my === token) { isVinyl = true; flip(vinyl(seedFrom(name))); } };
       img.src = url;
+    },
+    /* a poke: flip the record over again; a vinyl turns a little first */
+    poke() {
+      if (next || reduced()) return false;
+      if (isVinyl) { turn += 157; flip(vinyl(seedFrom(key) + turn)); } else flip(cur);
+      return true;
     },
     destroy() { token++; cv.destroy(); },
   };
