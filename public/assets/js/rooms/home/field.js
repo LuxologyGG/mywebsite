@@ -20,7 +20,7 @@ import { makeSpecimen, stamp, localPointer } from '../../stage/scenes/specimen.j
 import { clamp, mix, noise2 } from '../../field/sdf.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
-import { still as reduced } from './motion.js';
+import { reduced } from '../../core/util.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);

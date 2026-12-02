@@ -8,8 +8,7 @@
  * first visit the name develops, like a copy coming out of a fax.
  */
 
-import { h } from '../core/util.js';
-import { still as reduced } from './home/motion.js';
+import { h, reduced } from '../core/util.js';
 import { TOPICS, TOPIC_BY_ID, figLabel } from '../content/topics.js';
 import { RESUME } from '../content/site.js';
 import { fx } from '../ui/fx.js';

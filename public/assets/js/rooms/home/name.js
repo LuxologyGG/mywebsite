@@ -13,7 +13,7 @@
  */
 
 import { addSurface } from '../../field/loop.js';
-import { still as reduced } from './motion.js';
+import { reduced } from '../../core/util.js';
 import { fx } from '../../ui/fx.js';
 import { sfx } from '../../ui/sfx.js';
 

@@ -25,8 +25,13 @@ export const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
-export const fine = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-export const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+/* Each media query list is made once and stays live (the browser keeps .matches current),
+ * so these are cheap enough to ask many times a frame. */
+const mql = (q) => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q) : null);
+const FINE = mql('(hover: hover) and (pointer: fine)');
+const REDUCE = mql('(prefers-reduced-motion: reduce)');
+export const fine = () => !!FINE?.matches;
+export const reduced = () => !!REDUCE?.matches || document.documentElement.dataset.motion === 'off';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function fmtDate(iso, withDay = true) {

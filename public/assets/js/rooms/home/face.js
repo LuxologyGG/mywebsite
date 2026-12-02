@@ -22,8 +22,7 @@
 import { AsciiCanvas, gi, grey, red } from '../../field/engine.js';
 import { addSurface } from '../../field/loop.js';
 import { CELL_FONT } from '../../stage/cells.js';
-import { h } from '../../core/util.js';
-import { still as reduced } from './motion.js';
+import { h, reduced } from '../../core/util.js';
 import { clamp, hash2, mix } from '../../field/sdf.js';
 import { kick } from '../../ui/press.js';
 import { fx } from '../../ui/fx.js';
