@@ -69,8 +69,12 @@ export function describe(p, music = null) {
     const text = ph ? `offline · was ${ph.text}${when ? ` ${when}` : ''}` : h >= 1 && h < 7 ? 'offline · probably asleep' : 'offline · away from the keyboard';
     return { status, act: null, music: null, text };
   }
-  const busy = line && !/^(not doing much|away from the keyboard)$/i.test(line);
-  const ph = busy ? phrase(parse(line), p.sub) : null;
+  // the activity itself when data/now.js passes it on (p.activity: { name, type, details, state }),
+  // else what its line says ("Playing Visual Studio Code")
+  const VERB = { 0: 'playing', 1: 'streaming', 2: 'listening to', 3: 'watching', 5: 'competing in' };
+  const a = p.activity?.name ? { verb: VERB[p.activity.type] || '', name: p.activity.name } : null;
+  const busy = a || (line && !/^(not doing much|away from the keyboard)$/i.test(line));
+  const ph = a ? phrase(a, [p.activity.details, p.activity.state].filter(Boolean).join(' · ')) : busy ? phrase(parse(line), p.sub) : null;
   if (ph) return { status, act: ph.act, music, text: ph.text };
   if (music) return { status, act: null, music, text: `listening to ${music.title}${music.artist ? `, ${music.artist}` : ''}` };
   const custom = p.sub ? ` · ${p.sub}` : '';
