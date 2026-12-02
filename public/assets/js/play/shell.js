@@ -17,6 +17,7 @@
  *   });
  *   game.open()        show the start card over host (call when the ASCII is clicked)
  *   game.score(n)      set the live score (the HUD pops)
+ *   game.score(n, { quiet: true })   set it without the pop, for a score that climbs every frame
  *   game.over({ score, line })   end a round: the game-over card (line: one short sentence)
  *   game.say(text)     a word that floats up from the middle of host ("combo x3")
  *   game.close()       leave (also the x, Esc and "done")
@@ -118,12 +119,12 @@ export function gameShell(host, { id, title, how = '', unit = '', format = null,
       document.addEventListener('visibilitychange', onVis);
     },
     start() { if (state === 'card' || state === 'over') countdown(); },
-    score(n) {
+    score(n, { quiet = false } = {}) {
       if (state !== 'play') return;
       if (n === score) return;
       score = n;
       nScore.textContent = fmt(n).replace(/\s.*$/, '');
-      kick(nScore, { s: 1.22 });
+      if (!quiet) kick(nScore, { s: 1.22 });
     },
     over({ score: sc = score, line = '' } = {}) {
       if (state !== 'play' && state !== 'pause') return;

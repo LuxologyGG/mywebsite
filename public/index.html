@@ -47,14 +47,13 @@
       } catch (e) { d.dataset.palette = P[Math.floor(Math.random() * P.length)]; }
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('reduce');
       var path = location.pathname.replace(/\/+$/, '') || '/';
-      d.dataset.room = { '/': 'home', '/work': 'work', '/research': 'research', '/writing': 'writing', '/resume': 'resume', '/now': 'now', '/guestbook': 'guestbook' }[path] || 'home';
+      d.dataset.room = { '/': 'home', '/work': 'work', '/research': 'writing', '/writing': 'writing', '/resume': 'work', '/now': 'now', '/guestbook': 'now' }[path] || 'home';
     })();
   </script>
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/rooms/home.css">
   <link rel="stylesheet" href="/assets/css/rooms/work.css">
-  <link rel="stylesheet" href="/assets/css/rooms/research.css">
   <link rel="stylesheet" href="/assets/css/rooms/writing.css">
   <link rel="stylesheet" href="/assets/css/rooms/now.css">
   <link rel="stylesheet" href="/assets/css/mobile.css" media="(max-width: 760px)">

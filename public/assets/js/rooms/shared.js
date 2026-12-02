@@ -28,25 +28,3 @@ export function nextRoom(id) {
     h('span', { class: 'kicker', text: `next · ${next.numeral}` }),
     h('a', { href: next.path }, next.label, h('span', { 'aria-hidden': 'true', text: '→' })));
 }
-
-/* One room made of several: the first room's mount, then each part as a section with an id
- * (the #part old links land on). Only the last "next room" link stays. Cleanups run in reverse. */
-export function compose(main, parts) {
-  return {
-    ...main,
-    mount(view, ctx) {
-      const offs = [];
-      try { offs.push(main.mount(view, ctx)); } catch (e) { console.error(e); }
-      for (const { room, id, label } of parts) {
-        const sec = h('section', { class: `part part-${id}`, id, 'aria-label': label || id });
-        view.append(sec);
-        try { offs.push(room.mount(sec, ctx)); } catch (e) { console.error(e); }
-      }
-      const nexts = view.querySelectorAll('.next-room');
-      nexts.forEach((n, i) => { if (i < nexts.length - 1) n.remove(); });
-      if (nexts.length) view.append(nexts[nexts.length - 1]);
-      return () => { for (const off of offs.reverse()) { try { off?.(); } catch (e) { console.error(e); } } };
-    },
-    commands(go) { return [main, ...parts.map((p) => p.room)].flatMap((r) => (r.commands ? r.commands(go) : [])); },
-  };
-}

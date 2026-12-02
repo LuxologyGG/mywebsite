@@ -261,14 +261,11 @@ export function createPlane(ctx, { glyphs: G, words = () => [], signs = () => []
   }
 
   /* ── the score in the HUD: every metre quietly, a pop every 25 ── */
-  let hudN = null;
   function setScore(n, force = false) {
     if (n === shown && !force) return;
     const was = shown;
     shown = n;
-    hudN ||= stage.querySelector('.gs-n');
-    if (n > 0 && Math.floor(n / 25) > Math.floor(Math.max(0, was) / 25)) game.score(n);
-    else if (hudN) hudN.textContent = String(n);
+    game.score(n, { quiet: !(n > 0 && Math.floor(n / 25) > Math.floor(Math.max(0, was) / 25)) });
   }
 
   /* ── a frame of the game ── */
