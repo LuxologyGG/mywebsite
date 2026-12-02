@@ -66,5 +66,5 @@ export function initInteractions({ router }) {
 
   // ── for the curious ──
   const css = 'font-family: ui-monospace, Menlo, monospace; color: #888';
-  console.log('%c\n   ·  ·  ·\n  · camr.one ·\n   ·  ·  ·\n\n  seven rooms, one name carried between them.\n  1-7 to jump, ⌘K for everything, ↑ ↑ ↓ ↓ ← → ← → b a for luck.\n  built by hand, no frameworks.  camron@camr.one\n', css);
+  console.log('%c\n   ·  ·  ·\n  · camr.one ·\n   ·  ·  ·\n\n  four rooms, one name carried between them, a game in every drawing.\n  1-4 to jump, ⌘K for everything, ↑ ↑ ↓ ↓ ← → ← → b a for luck.\n  built by hand, no frameworks.  camron@camr.one\n', css);
 }

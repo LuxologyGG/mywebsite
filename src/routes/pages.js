@@ -1,7 +1,7 @@
 import { escapeAttr, formatRelativeExpiry, shortDate } from "../lib/format.js";
 
 /**
- * Routing for the site: one shell (index.html) with seven rooms at real URLs,
+ * Routing for the site: one shell (index.html) with four rooms at real URLs,
  * plus the tools page, the algae paper and the 404.
  *
  * routeFor() is a pure decision function, so the routing table is testable
@@ -21,8 +21,11 @@ export const REDIRECTS = {
 };
 
 /**
- * The site is one shell with seven rooms. Each room has a real URL, and every
- * one of them serves the same index.html; the client draws the room.
+ * The site is one shell with four rooms: /, /work, /writing and /now. /research,
+ * /resume and /guestbook were rooms of their own and now live as sections of
+ * writing, work and now; they still serve the shell, and the client lands on
+ * the section (/writing#papers, /work#timeline, /now#guestbook). Every path
+ * here serves the same index.html; the client draws the room.
  */
 export const ROOMS = ["/", "/work", "/research", "/writing", "/resume", "/now", "/guestbook"];
 const SHELL = "/index.html";

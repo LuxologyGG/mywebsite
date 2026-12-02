@@ -1,8 +1,10 @@
 /*
- * now: a split-flap board under Ann Arbor's sky. The board is a solid object
- * (no text ever sits on the moving sky); its tiles are cards with a lit upper
- * flap, a darker lower flap and a hairline split across the middle.
- * Desktop first, then phones.
+ * now: a split-flap board under Ann Arbor's sky, then the guestbook (#guestbook).
+ * The board is a solid object (no text ever sits on the moving sky); its
+ * tiles are cards with a lit upper flap, a darker lower flap and a hairline
+ * split across the middle. The guestbook is an atlas plate: a world in
+ * characters (also pin toss), the notes in a column beside it, the composer
+ * along the bottom. Desktop first, then phones.
  */
 
 .v-now {
@@ -27,8 +29,10 @@ html[data-theme='light'] .v-now {
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: calc(100svh - var(--frame-h));
-  padding: clamp(120px, 19vh, 210px) var(--gutter) 40px;
+  padding: clamp(120px, 19vh, 210px) var(--gutter) 64px;
 }
+/* the open sky is a toy: it takes a click */
+.nw-stage.sky-on { cursor: pointer; }
 
 /* the sky: a cell canvas behind the board, sized by the room so the board's top edge lands on a cell row */
 .nw-sky { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; pointer-events: none; }
@@ -67,8 +71,10 @@ html[data-theme='light'] .v-now {
 }
 .nb-meta span:first-child { color: var(--ink-2); }
 
-/* the record on the deck: 14 x 14 cells of 11 px */
-.nw-art { position: relative; width: 154px; height: 154px; overflow: hidden; }
+/* the record on the deck: 14 x 14 cells of 11 px; poke it and it flips over */
+.nw-art { position: relative; width: 154px; height: 154px; overflow: hidden; cursor: pointer; transition: translate .35s var(--spring), filter .2s; }
+.nw-art:hover { translate: 0 -3px; filter: brightness(1.12); }
+.nw-art:active { translate: 0 1px; transition-duration: .08s; }
 .nw-art canvas { position: absolute; left: 0; top: 0; }
 
 /* rows: each a full run of tiles */
@@ -90,6 +96,9 @@ html[data-theme='light'] .v-now {
 .t::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 1px; background: var(--split, var(--board)); opacity: .55; }
 .t.b { --tile-a: var(--tile-a0); --tile-b: var(--tile-b0); }
 .t.l { color: var(--ink-3); }
+/* every tile is a toy: under the pointer its upper flap catches the light */
+.nb-rows .t { cursor: pointer; }
+.nb-rows .t:hover { --tile-a: var(--tile-c); }
 /* mid-flap, the falling half shows its darker back */
 .t.fl { color: color-mix(in srgb, var(--ink) 34%, var(--bg)); }
 
@@ -101,7 +110,7 @@ html[data-theme='light'] .v-now {
 }
 .nb-prog.on { opacity: 1; }
 
-/* WRITE: the address is a mailto link, [COPY] the room's one accent */
+/* WRITE: the address is a mailto link, [COPY] the room's one accent; GUESTBOOK links down */
 .nb-mail, .nb-copy { position: relative; display: flex; flex: none; border-radius: 2px; }
 .nb-mail::before, .nb-copy::before { content: ''; position: absolute; inset: -6px -1px; }
 .nb-mail:hover .t { --tile-a: var(--tile-c); --tile-b: var(--tile-a); }
@@ -114,12 +123,180 @@ html[data-theme='light'] .v-now {
 .nb-copy:not(.done):hover .t { --tile-a: color-mix(in srgb, var(--ink) 22%, var(--accent)); --tile-b: color-mix(in srgb, var(--ink) 10%, var(--accent)); }
 .nb-mail:focus-visible, .nb-copy:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 5px; }
 
+/* the way down to the guestbook, at the foot of the first screen (desktop) */
+.nw-down {
+  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 1;
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
+  transition: color .15s;
+}
+.nw-down:hover { color: var(--ink); }
+.nw-down i { font-style: normal; color: var(--accent); animation: nw-bob 2.2s ease-in-out infinite; }
+@keyframes nw-bob { 0%, 100% { translate: 0 -2px; } 50% { translate: 0 3px; } }
+
 /* elsewhere: plain links under the board */
 .nw-so { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 30px; margin-top: 22px; }
 .nw-so a { display: inline-flex; align-items: center; height: 36px; font: 500 15px/1 var(--sans); color: var(--ink-3); transition: color .12s; }
 .nw-so a:hover { color: var(--ink); }
 
-/* ── phones: each row is a block (label above value), tiles 11 x 17, the sky only above the board ── */
+/* ── the guestbook ── */
+.gb {
+  display: grid; gap: 22px;
+  max-width: var(--maxw); margin: 0 auto;
+  padding: clamp(72px, 11vh, 120px) var(--gutter) 34px;
+  scroll-margin-top: -16px;
+}
+.gb-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px;
+  padding-bottom: 20px; border-bottom: 1px solid var(--line-2);
+}
+.gb-titles { display: grid; gap: 14px; }
+.gb-h { margin: 0 0 0 -3px; font: 400 clamp(56px, 5.6vw, 84px)/.8 var(--display-35); letter-spacing: -.005em; color: var(--ink); }
+.gb-sum { margin: 0; font: 400 16px/1.4 var(--sans); color: var(--ink-3); }
+.gb-n { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; display: inline-block; }
+.gb-n number-flow { font: inherit; }
+
+/* reactions: pills that pop and throw a few of themselves */
+.gb-reacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.gb-r {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px 0 11px;
+  border: 1px solid var(--line); border-radius: 999px;
+  font: 400 11px/1 var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums;
+  transition: border-color .12s, background-color .12s, color .12s, box-shadow .25s var(--ease);
+}
+.gb-r:hover { border-color: var(--line-2); color: var(--ink); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--accent) 70%, transparent); }
+.gb-r[aria-pressed='true'] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); background: var(--wash); color: var(--ink); }
+.gr-e { display: inline-block; font-size: 16px; line-height: 1; transition: rotate .3s var(--spring); }
+.gb-r:hover .gr-e { rotate: -10deg; }
+
+/* the atlas and the notes side by side; when the atlas would drop under 60% of
+   the width, the notes column wraps below it (no breakpoint needed) */
+.gb-main { display: flex; flex-wrap: wrap; align-items: stretch; gap: 26px 44px; }
+.gb-atlas { flex: 999 1 0; min-width: 60%; margin: 0; display: grid; align-content: start; gap: 14px; }
+.gb-map { position: relative; width: 100%; overflow: hidden; touch-action: manipulation; }
+.gb-map canvas { position: absolute; left: 0; top: 0; }
+.gb-map.swap-out { transform: none; }
+.gb-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.gb-key { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; margin: 0; padding: 0; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.gb-key li { display: inline-flex; align-items: center; gap: 7px; }
+.gk-pin { font-style: normal; color: var(--ink); }
+.gk-many { font-style: normal; display: inline-grid; place-items: center; width: 11px; height: 13px; background: var(--ink); color: var(--bg); }
+.gk-sea { color: var(--ink-2); }
+.gk-sea .gk-pin { color: var(--accent); }
+
+/* pin toss lives on the map: its chip sits on open water, bottom right */
+.gb-play { position: absolute; right: 12px; bottom: 12px; z-index: 3; transition: box-shadow .25s var(--ease), filter .2s, opacity .2s; }
+.gb-play::after { content: ''; position: absolute; inset: -8px -6px; }
+.gb-play:hover { filter: brightness(1.12); box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 90%, transparent); }
+.gb-play:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 3px; }
+/* while it plays, the map is the game's: the guestbook's labels step aside */
+.gb-map.playing { cursor: crosshair; touch-action: none; }
+.gb-land-cv { transition: opacity .3s; }
+.gb-map.playing .gb-land-cv { opacity: .62; }
+.gb-map.playing .gb-play, .gb-map.playing .gb-tip, .gb-map.playing .gb-place { opacity: 0; pointer-events: none; }
+.pt-hud {
+  position: absolute; left: 12px; bottom: 10px; z-index: 7; display: flex; gap: 10px; margin: 0;
+  padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 82%, transparent);
+  font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.pt-hud.on { opacity: 1; }
+.pt-t { color: var(--accent); transition: text-shadow .12s; }
+/* the crosshair is on the bullseye: now */
+.gb-map[data-hot] .pt-t { text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent); }
+
+/* the tooltip over a pin: a solid plate, never text on the map itself */
+.gb-tip {
+  position: absolute; left: var(--x, 0); top: var(--y, 0); z-index: 2;
+  display: grid; gap: 4px; width: max-content; max-width: 260px; padding: 10px 13px 11px;
+  background: var(--glass); border: 1px solid var(--line-2); border-radius: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), var(--shadow);
+  transform: translate(-14px, calc(-100% - 12px)); opacity: 0; pointer-events: none;
+  transition: opacity .12s cubic-bezier(.2, 0, 0, 1);
+}
+.gb-tip.on { opacity: 1; }
+.gb-tip.flip { transform: translate(calc(-100% + 14px), calc(-100% - 12px)); }
+.gb-tip.below { transform: translate(-14px, 24px); }
+.gb-tip.flip.below { transform: translate(calc(-100% + 14px), 24px); }
+.gb-tip b { font: 600 16px/1.3 var(--sans); color: var(--ink); }
+.gt-m { font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.gt-b { font: 400 16px/1.45 var(--sans); color: var(--ink-2); }
+.gb-place { display: none; }
+
+/* ── the notes: a column that scrolls on its own ── */
+.gb-notes { flex: 1 1 clamp(300px, 27vw, 380px); max-width: 100%; position: relative; min-height: 360px; border-left: 1px solid var(--line); }
+.gb-scroll {
+  position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 28px 22px;
+  scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  /* the column fades at its foot, so a cut card reads as "more below" */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+}
+.gb-list { list-style: none; margin: 0; padding: 0; }
+.gb-quiet { margin: 14px 0 0; font: 400 16px/1.5 var(--sans); color: var(--ink-3); }
+.gb-card {
+  /* a straight hairline under each note (a border would bend with the rounded corners) */
+  --sep: linear-gradient(var(--line), var(--line)) 50% 100% / calc(100% - 16px) 1px no-repeat;
+  position: relative; padding: 15px 14px 16px 20px; border-radius: 8px;
+  background: var(--sep);
+  cursor: pointer; transition: background-color .12s;
+}
+.gb-card::before { content: '▼'; position: absolute; left: 4px; top: 19px; font: 400 11px/1 var(--mono); color: var(--ink); opacity: 0; translate: 0 -4px; transition: opacity .12s, translate .3s var(--spring); }
+.gb-card:hover, .gb-card.lit { background: var(--sep), var(--wash); }
+.gb-card:hover::before, .gb-card.lit::before, .gb-card.on::before { opacity: 1; translate: 0 0; }
+.gb-card.on { background: var(--sep), color-mix(in srgb, var(--ink) 10%, transparent); }
+.gb-card:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -2px; }
+.gc-who { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; }
+.gc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.3 var(--sans); color: var(--ink); }
+.gb-card.mine .gc-name::after { content: '  you'; font: 400 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.gc-meta { flex: none; font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.gc-body { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink-2); overflow-wrap: anywhere; }
+.gb-more { display: flex; align-items: center; height: 44px; margin: 8px 0 0 20px; font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); transition: color .12s; }
+.gb-more:hover { color: var(--ink); }
+.gb-more[hidden] { display: none; }
+
+/* ── the composer along the bottom; sign is the guestbook's one accent ── */
+.gb-form {
+  position: relative;
+  display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 10px;
+  background: var(--glass); border: 1px solid var(--line-2); border-radius: 16px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent), var(--shadow);
+}
+.gb-in {
+  width: 100%; height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent); color: var(--ink); outline: 0;
+  font: 400 16px/1 var(--sans); transition: border-color .12s, background-color .12s;
+}
+.gb-in::placeholder { color: var(--ink-4); }
+.gb-in:hover { border-color: var(--line-2); }
+.gb-in:focus { border-color: var(--line-2); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.gb-in:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.gb-in[aria-invalid] { border-color: var(--ink-3); }
+.gb-bodywrap { position: relative; display: block; min-width: 0; }
+.gb-left { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 400 11px/1 var(--mono); color: var(--ink-3); pointer-events: none; }
+.gb-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.gb-sign {
+  height: 48px; min-width: 104px; padding: 0 26px; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink); font: 600 16px/1 var(--sans);
+  transition: background-color .12s, opacity .12s, box-shadow .25s var(--ease);
+}
+.gb-sign:hover { background: color-mix(in srgb, var(--ink) 16%, var(--accent)); box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--accent) 85%, transparent); }
+.gb-sign:disabled { opacity: .6; cursor: default; }
+.gb-sign:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 3px; }
+.gb-msg { position: absolute; left: 14px; bottom: calc(100% + 9px); margin: 0; font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.gb-msg:empty { display: none; }
+.gb-msg.bad { color: var(--ink); }
+.gb-msg.bad::before { content: '× '; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nw-art, .gr-e, .gb-card::before { transition: none; }
+  .nw-down i { animation: none; }
+}
+
+/* ── phones: each board row is a block (label above value), tiles 11 x 17, the sky only above the
+   board; the guestbook shows your continent (40vh), the composer right under it (you watch your
+   pin come down just above), then the notes ── */
 @media (max-width: 760px) {
   .v-now { --tw: 11px; --th: 17px; --tf: 11px; }
   .nw-stage { min-height: 0; justify-content: flex-start; padding: 104px 12px 8px; }
@@ -138,5 +315,32 @@ html[data-theme='light'] .v-now {
   .nb-prog { left: 0; }
   .nb-mail::before, .nb-copy::before { inset: -14px -2px; }
   .nw-so { gap: 0 22px; margin-top: 14px; }
+  .nw-down { display: none; }
   .nw-so a { height: 44px; font-size: 15px; }
+
+  .gb { grid-template-areas: 'head' 'atlas' 'form' 'notes'; gap: 0; padding: 64px 0 0; scroll-margin-top: 6px; }
+  .gb-main { display: contents; }
+  .gb-head { grid-area: head; display: grid; gap: 16px; padding: 0 var(--gutter) 18px; border-bottom: 0; }
+  .gb-h { font-size: 56px; }
+  .gb-reacts { justify-self: stretch; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .gb-r { height: 44px; justify-content: center; padding: 0 6px; gap: 6px; }
+  .gb-atlas { grid-area: atlas; min-width: 0; gap: 0; }
+  .gb-map { height: 40vh; min-height: 220px; border-block: 1px solid var(--line); }
+  .gb-place { display: block; position: absolute; left: 10px; top: 8px; z-index: 1; margin: 0; padding: 4px 7px; border-radius: 6px; background: var(--glass); font: 400 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); transition: opacity .2s; }
+  .gb-tip { max-width: min(250px, calc(100vw - 40px)); }
+  .gb-play { right: 10px; bottom: 10px; height: 32px; }
+  .gb-foot { padding: 14px var(--gutter) 0; }
+  .gb-key { gap: 8px 16px; }
+  .gb-notes { grid-area: notes; position: static; min-height: 0; margin-top: 22px; border-left: 0; border-top: 1px solid var(--line); }
+  .gb-scroll { position: static; overflow: visible; padding: 4px calc(var(--gutter) - 10px) 0; -webkit-mask-image: none; mask-image: none; }
+  .gb-card { padding: 15px 10px 16px 20px; }
+  .gb-more { margin-left: 10px; }
+  .gb-form {
+    grid-area: form; margin: 34px 10px 0;
+    grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; border-radius: 14px;
+    scroll-margin-bottom: calc(var(--bar-h) + 16px);
+  }
+  .gb-name { grid-column: 1 / -1; }
+  .gb-sign { min-width: 88px; padding: 0 20px; }
+  .gb-msg { left: 12px; }
 }

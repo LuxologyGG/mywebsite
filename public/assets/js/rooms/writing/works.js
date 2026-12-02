@@ -1,5 +1,5 @@
 /*
- * research/works.js: what the gel shows, read straight off the feed.
+ * writing/works.js: what the papers' gel shows, read straight off the feed.
  *
  * Lanes are the KIND of work, taken from each work's `type` and nothing else
  * (never a guess at which lab a paper came from):

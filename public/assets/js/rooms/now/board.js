@@ -6,8 +6,14 @@
  * Rows are set as text. Only tiles whose character changes flap, and a flap
  * is three frames: old -> ▀ -> ▄ -> new, 40 ms each, every changed tile 18 ms
  * after the one before it. Rows that change together start a beat apart, so
- * news runs down the board in reading order. Nothing else ever touches a
- * tile. Reduced motion swaps the character without the frames.
+ * news runs down the board in reading order. Reduced motion swaps the
+ * character without the frames.
+ *
+ * A tile is also a toy: poke one and it spins through a few letters of its
+ * drum and lands back on its own character, and its neighbours spin a little
+ * after it, like a hand run along the board. A poke never changes what a row
+ * says: it always lands where it started (or on the row's new text, if news
+ * arrives mid-spin).
  *
  * Layout: on desktop a row is one line, label (12 tiles) then value. On phones
  * a row is a block: the label on its own line, the value wrapped below it.
@@ -17,6 +23,9 @@ import { h, reduced } from '../../core/util.js';
 
 const FRAME = 40, STAGGER = 18, ROW_GAP = 90, LABEL = 12;
 const TOP = '▀', BOTTOM = '▄';
+const FLAP = [TOP, BOTTOM];
+/* the order of the letters on a flap's drum (a poke spins forward through it) */
+const DRUM = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-+/@#&';
 
 /* A tile holds one character. Fancy letters fold to plain ones (NFKC: 𝓗𝓲 -> Hi, ＡＢ -> AB), and
  * whatever has no one-tile form goes: emoji and anything else outside the basic plane, joiners,
@@ -77,7 +86,9 @@ export function createBoard(list, { label = LABEL } = {}) {
 
   const tile = (cls) => {
     const el = h('span', { class: `${cls} b`, 'aria-hidden': 'true' });
-    return { el, ch: ' ', shown: ' ', job: null };
+    const t = { el, ch: ' ', shown: ' ', job: null, row: null, li: 0, i: 0 };
+    el._t = t;
+    return t;
   };
   // an empty card is quieter than a lettered one; it lights as a character lands on it
   const show = (t, ch) => {
@@ -87,15 +98,19 @@ export function createBoard(list, { label = LABEL } = {}) {
     t.el.textContent = ch === ' ' ? '' : ch;
   };
 
+  /* a job plays a run of frames (the flap halves, and on a poke a few letters between them),
+   * then shows the tile's real character, whatever it is by then */
   function tick(now) {
     raf = 0;
     if (dead) return;
     for (const j of jobs) {
       const f = Math.floor((now - j.at) / FRAME);
       if (f < 0) continue;
-      if (f >= 2) { show(j.t, j.t.ch); j.t.el.classList.remove('fl'); j.t.job = null; jobs.delete(j); continue; }
-      j.t.el.classList.add('fl');
-      show(j.t, f === 0 ? TOP : BOTTOM);
+      const seq = j.seq || FLAP;
+      if (f >= seq.length) { show(j.t, j.t.ch); j.t.el.classList.remove('fl'); j.t.job = null; jobs.delete(j); continue; }
+      const g = seq[f];
+      j.t.el.classList.toggle('fl', g === TOP || g === BOTTOM);
+      show(j.t, g);
     }
     if (jobs.size) raf = requestAnimationFrame(tick);
   }
@@ -127,6 +142,7 @@ export function createBoard(list, { label = LABEL } = {}) {
         for (let i = 0; i < s.length; i++) {
           const t = tile(`t${!stack && i < label ? ' l' : ''}${isLabel ? ' l' : ''}`);
           t.ch = s[i]; show(t, s[i]);
+          t.row = row; t.li = li; t.i = i;
           ts.push(t);
           line.append(t.el);
         }
@@ -185,6 +201,32 @@ export function createBoard(list, { label = LABEL } = {}) {
       apply(row, instant);
     },
     get(key) { return byKey.get(key); },
+    /* poke a tile (its element): it spins through a few letters and lands back; so do its
+     * neighbours, a little later and a little less. Returns how many tiles moved. */
+    poke(el, { spread = 2, spins = 3 } = {}) {
+      const t0 = el?._t;
+      if (!t0 || !t0.row || reduced()) return 0;
+      const ts = t0.row.tiles[t0.li];
+      if (!ts || ts[t0.i] !== t0) return 0;
+      const now = performance.now();
+      let moved = 0;
+      for (let d = -spread; d <= spread; d++) {
+        const t = ts[t0.i + d];
+        const n = spins - Math.abs(d);
+        if (!t || n <= 0 || t.job) continue;
+        const seq = [];
+        let k = Math.max(0, DRUM.indexOf(t.ch));
+        for (let s2 = 0; s2 < n; s2++) {
+          k = (k + 1 + ((Math.random() * 3) | 0)) % DRUM.length;
+          seq.push(TOP, BOTTOM, DRUM[k], DRUM[k]);
+        }
+        seq.push(TOP, BOTTOM);
+        const j = { t, at: now + Math.abs(d) * 55, seq };
+        t.job = j; jobs.add(j); moved++;
+      }
+      if (moved && !raf) raf = requestAnimationFrame(tick);
+      return moved;
+    },
     /* fit the board to its width; rebuilds tiles only when the column count changes */
     fit(width, isStack, tileW) {
       const c = Math.max(isStack ? 12 : label + 8, Math.floor(width / tileW));

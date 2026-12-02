@@ -1,5 +1,7 @@
 /*
- * research/gel.js: the slab, drawn in cells on one CellCanvas.
+ * writing/gel.js: the papers' figure, a gel slab drawn in cells on one
+ * CellCanvas (it was the research room's; the papers are now the last part of
+ * the writing room's book).
  *
  * Under UV the gel is a dark plate on a black transilluminator and the bands
  * glow in the palette's accent; under white light it is a pale plate on a
@@ -7,11 +9,16 @@
  * from the palette's own tokens (see gelThemes), so the gel follows every
  * palette and both site themes without a hard-coded colour.
  *
+ * Agarose is a jelly, and this one acts like it: the lane under the pointer
+ * lights up, a band you touch wobbles (its rows slide a cell side to side and
+ * settle), and a poke sends a ring through the slab that jiggles every band
+ * it passes. Under reduced motion the lanes still light; nothing wobbles.
+ *
  * The canvas is event-driven: it draws once per change. It runs at display
  * rate only while something is in motion (the one-time run, a band's 150 ms
- * glow, a cut), then drops back to still. The static layer (gel body, wells,
- * ruler) is worked out once per layout and copied in per frame, so a frame is
- * a few hundred band cells plus the engine's flush.
+ * glow, a cut, a wobble, a ripple), then drops back to still. The static
+ * layer (gel body, wells, ruler) is worked out once per layout and copied in
+ * per frame, so a frame is a few hundred band cells plus the engine's flush.
  */
 
 import { gi, grey, red, registerTheme, AsciiCanvas } from '../../field/engine.js';
@@ -109,6 +116,10 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
   let held = false; // a run is coming: the bands wait in their wells
   const glow = new Map(); // band key -> { v, from, to, at }
   const lift = new Map();
+  const wob = new Map(); // band key -> { amp, at }: a jelly wobble, starting at `at` (ms)
+  const laneGlow = new Map(); // lane id -> tween
+  let lane = null; // the lane under the pointer
+  const rings = []; // pokes: { x, y (cells), at }
   let cv = null;
 
   /* ── static layer: gel body, lane tracks, wells, ruler ── */
@@ -205,7 +216,7 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
 
   function paintBand(e, ln, y, tone, k, opts) {
     const { cols } = e, uv = light === 'uv';
-    const { smear = false, seed = 0, alpha = 1, hot = false } = opts;
+    const { smear = false, seed = 0, alpha = 1, hot = false, jelly = 0, phase = 0 } = opts;
     const W = ln.b1 - ln.b0, top = y, bottom = y + T;
     const reach = smear ? 3 : 1 + Math.round(k);
     for (let r = Math.floor(top) - reach; r < Math.ceil(bottom) + reach; r++) {
@@ -213,8 +224,12 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
       const cov = Math.max(0, Math.min(r + 1, bottom) - Math.max(r, top));
       const mid = r + 0.5, d = mid < top ? top - mid : mid - bottom;
       const row = r * cols;
-      for (let c = ln.b0; c < ln.b1; c++) {
-        const x = c - ln.b0, edge = Math.min(x, W - 1 - x);
+      // a wobble slides each row a cell or two, the rows out of step: jelly
+      const dx = jelly ? Math.round(Math.sin(phase + (r - top) * 2.2) * jelly * 1.8) : 0;
+      for (let c0 = ln.b0; c0 < ln.b1; c0++) {
+        const c = c0 + dx;
+        if (c < ln.c0 || c >= ln.c1) continue;
+        const x = c0 - ln.b0, edge = Math.min(x, W - 1 - x);
         const prof = edge === 0 ? 0.4 : edge === 1 ? 0.72 : 1;
         const i = row + c;
         if (cov > 0.02) {
@@ -326,6 +341,48 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
     }
   }
 
+  /* The lane under the pointer: its track brightens (under UV, a wash of the accent) and its well glows. */
+  function paintLanes(e, now) {
+    let anim = false;
+    const { cols } = e, uv = light === 'uv';
+    for (const ln of L.lanes) {
+      if (ln.id === 'ladder') continue;
+      if (tween(laneGlow, ln.id, ln.id === lane ? 1 : 0, 180, now)) anim = true;
+      const v = laneGlow.get(ln.id).v;
+      if (v < 0.02) continue;
+      for (let r = L.well + 1; r < L.bot - 1; r++) {
+        const k = 1 - (r - L.well) / (L.bot - L.well);
+        for (let c = ln.b0; c < ln.b1; c++) {
+          const i = r * cols + c; // (lanes are painted before the bands, which cover them)
+          e.put(i, uv ? red(0.08 + 0.1 * v * (0.5 + k)) : grey(0.2 + 0.08 * v), 0.42 + 0.3 * v * (0.4 + 0.6 * k), e.glyph[i], e.glyphC[i], e.glyphA[i] / 7);
+        }
+      }
+      for (let c = ln.b0; c < ln.b1; c++) glyphOnly(e, L.well * cols + c, gi('▄'), uv ? red(0.35 + 0.6 * v) : grey(0.24 + 0.4 * v), 0.9);
+    }
+    return anim;
+  }
+
+  /* A poke: a ring of glyphs running out through the jelly from where it was touched. */
+  function paintRings(e, now) {
+    if (!rings.length) return false;
+    const { cols } = e, aspect = e.cellH / e.cellW;
+    for (let k = rings.length - 1; k >= 0; k--) {
+      const ring = rings[k], age = (now - ring.at) / 1000;
+      if (age > 0.55) { rings.splice(k, 1); continue; }
+      const R = 3 + age * 70, a = 1 - age / 0.55; // radius in cell widths
+      const r0 = Math.max(L.top + 1, Math.floor(ring.y - R / aspect - 1)), r1 = Math.min(L.bot - 2, Math.ceil(ring.y + R / aspect + 1));
+      const c0 = Math.max(L.g0 + 1, Math.floor(ring.x - R - 1)), c1 = Math.min(L.g1 - 2, Math.ceil(ring.x + R + 1));
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const d = Math.hypot(c + 0.5 - ring.x, (r + 0.5 - ring.y) * aspect);
+          if (Math.abs(d - R) > 0.75) continue;
+          glyphOnly(e, r * cols + c, gi(a > 0.55 ? ':' : '·'), light === 'uv' ? red(0.5 + 0.5 * a) : grey(0.4 + 0.4 * a), a);
+        }
+      }
+    }
+    return rings.length > 0;
+  }
+
   function draw(e) {
     const want = themes[light];
     if (e.theme !== want) e.setTheme(want);
@@ -342,6 +399,7 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
       q = easeOut(p);
       if (p < 1) moving = true; else runAt = -1;
     }
+    paintLanes(e, now) && (moving = true);
     paintLadder(e, q);
     const shown = cut >= 0 ? cut : hover;
     for (let k = 0; k < bands.length; k++) {
@@ -352,9 +410,18 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
       const g = glow.get(b.key).v, l = lift.get(b.key).v;
       // in flight the band slides between rows; at rest it sits on whole rows, crisp
       const yy = L.well + 1 + (b.y - L.well - 1) * q, y = q === 1 ? Math.round(yy) : yy;
+      let jelly = 0, phase = 0;
+      const wb = wob.get(b.key);
+      if (wb) {
+        const age = (now - wb.at) / 1000;
+        if (age >= 0) { jelly = wb.amp * Math.exp(-age * 4.2); phase = age * 24; }
+        if (jelly < 0.06 && age > 0) wob.delete(b.key); else moving = true;
+        if (jelly < 0.06) jelly = 0;
+      }
       if (l > 0.001) paintCut(e, ln, Math.round(b.y), l);
-      if (l < 0.999) paintBand(e, ln, y - l * 2.2, b.tone, g, { smear: !b.exact, seed: k * 101 + 17, alpha: 1 - l, hot: k === cut || (light === 'wl' && g > 0.5) });
+      if (l < 0.999) paintBand(e, ln, y - l * 2.2, b.tone, g, { smear: !b.exact, seed: k * 101 + 17, alpha: 1 - l, hot: k === cut || (light === 'wl' && g > 0.5), jelly, phase });
     }
+    if (paintRings(e, now)) moving = true;
     const focus = shown >= 0 ? bands[shown] : lit >= 0 ? bands[lit] : null;
     if (focus && q === 1) paintGuide(e, focus, Math.round(focus.y));
     // the readout is taken once the run is done: it fades in over the run's last stretch
@@ -409,6 +476,40 @@ export function createGel(el, ctx, { lanesFor, onLayout } = {}) {
       cv?.invalidate();
     },
     get state() { return { hover, lit, cut }; },
+    /* the lane under the pointer lights up (null for none) */
+    setLane(id) { if (lane === id) return; lane = id; cv?.invalidate(); },
+    laneAt(clientX, clientY, at = null) {
+      if (!cv || !L) return null;
+      const e = cv.e, r = at || cv.canvas.getBoundingClientRect();
+      const c = (clientX - r.left) / e.cellW, row = (clientY - r.top) / e.cellH;
+      if (row < L.well - 1 || row > L.bot) return null;
+      const ln = L.lanes.find((x) => c >= x.c0 && c < x.c1);
+      return ln && ln.id !== 'ladder' ? ln.id : null;
+    },
+    /* jiggle band i (amp ~1 is a good poke), after `delay` ms */
+    wobble(i, amp = 0.7, delay = 0) {
+      const b = bands[i];
+      if (!b || reduced()) return;
+      const was = wob.get(b.key), now = performance.now();
+      const left = was ? was.amp * Math.exp(-Math.max(0, now - was.at) / 1000 * 4.2) : 0;
+      wob.set(b.key, { amp: Math.min(1.4, Math.max(amp, left + amp * 0.5)), at: now + delay });
+      cv?.invalidate();
+    },
+    /* a poke at a client point: a ring through the jelly, and every band it passes wobbles as it does */
+    poke(clientX, clientY) {
+      if (!cv || !L || reduced()) return;
+      const e = cv.e, r = cv.canvas.getBoundingClientRect();
+      const x = (clientX - r.left) / e.cellW, y = (clientY - r.top) / e.cellH, aspect = e.cellH / e.cellW;
+      rings.push({ x, y, at: performance.now() });
+      if (rings.length > 3) rings.shift();
+      bands.forEach((b, i) => {
+        const ln = L.lane[b.lane];
+        if (!ln) return;
+        const d = Math.hypot((ln.b0 + ln.b1) / 2 - x, (b.y + T / 2 - y) * aspect);
+        if (d < 46) api.wobble(i, 1.1 * (1 - d / 52), (d / 70) * 1000);
+      });
+      cv.invalidate();
+    },
     setLight(m) { if (light === m) return; light = m; cv?.invalidate(); },
     get light() { return light; },
     retheme() { themes = gelThemes(); cv?.invalidate(); prewarm(); return themes; },

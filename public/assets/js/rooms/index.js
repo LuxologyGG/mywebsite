@@ -1,10 +1,15 @@
-/* rooms/index.js: the seven rooms. Their order is the navigation order. */
+/* rooms/index.js: the four rooms, in navigation order. Work holds the timeline (was /resume),
+ * writing holds the papers (was /research), now holds the guestbook (was /guestbook). */
 import home from './home.js';
 import work from './work.js';
-import research from './research.js';
 import writing from './writing.js';
-import resume from './resume.js';
 import now from './now.js';
-import guestbook from './guestbook.js';
+import { ORDER } from './shared.js';
 
-export const ROOMS = [home, work, research, writing, resume, now, guestbook];
+const meta = (id) => ORDER.find((r) => r.id === id);
+export const ROOMS = [
+  { ...home, ...meta('home') },
+  { ...work, ...meta('work') },
+  { ...writing, ...meta('writing') },
+  { ...now, ...meta('now') },
+];

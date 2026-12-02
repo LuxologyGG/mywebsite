@@ -1,22 +1,31 @@
 /*
- * now: a split-flap departure board under Ann Arbor's real sky.
+ * now: a split-flap departure board under Ann Arbor's real sky, and under
+ * that, the guestbook (#guestbook, where /guestbook lands).
  *
- * Six rows: the town (clock and weather), me (Discord status), the record on
- * the deck, who is here with their own clocks, the counters, and how to write
- * to me. Only characters that change ever move, and when they do they flap
- * (see now/board.js): the minute turns over once a minute, a visitor joining
- * flaps the HERE row, a new song flaps the PLAYING row and flips the album
- * tile. Behind the board the weather falls and settles on its top edge.
+ * Seven rows: the town (clock and weather), me (Discord status), the record
+ * on the deck, who is here with their own clocks, the counters, how to write
+ * to me, and the guestbook's latest arrival. Only characters that change ever
+ * move, and when they do they flap (see now/board.js): the minute turns over
+ * once a minute, a visitor joining flaps the HERE row, a new song flaps the
+ * PLAYING row and flips the album tile, a new note flaps the GUESTBOOK row.
+ * Behind the board the weather falls and settles on its top edge.
+ *
+ * Everything here is a toy: poke a tile and it spins and lands back, poke the
+ * record and it flips over, click the sky and the weather bursts from there.
+ * Below, the guestbook's map is pin toss (now/toss.js).
  */
 
 import { h, tzAbbr, nf } from '../core/util.js';
 import { EMAIL, SOCIALS } from '../content/site.js';
 import { live } from '../data/live.js';
 import { presence, lastfm, weather, ANN_ARBOR } from '../data/now.js';
+import { fx } from '../ui/fx.js';
+import { sfx } from '../ui/sfx.js';
 import { plate, nextRoom } from './shared.js';
 import { createBoard } from './now/board.js';
-import { createSky } from './now/sky.js';
+import { createSky, BURST_GLYPHS } from './now/sky.js';
 import { createArt } from './now/art.js';
+import { mountGuestbook } from './guestbook.js';
 
 const AA = 'America/Detroit';
 const PHONE = '(max-width: 760px)';
@@ -57,9 +66,19 @@ async function quietCopy(text) {
   }
 }
 
+/* the room on screen right now (the palette's commands talk to it instead of navigating) */
+let active = null;
+
 export default {
-  id: 'now', path: '/now', label: 'now', numeral: 'VI',
+  id: 'now', path: '/now', label: 'now', numeral: 'IV',
   title: 'Now · Camron Farjami',
+  commands(go) {
+    return [
+      { group: 'Play', label: 'pin toss', hint: 'now', icon: '▶', keys: 'game map pins throw darts guestbook', run: () => (active ? active.play() : go('/now?play=pins')) },
+      { group: 'Do', label: 'Sign the guestbook', hint: 'now', icon: '▼', keys: 'guestbook note pin map say hi', run: () => (active ? active.sign() : go('/now#guestbook')) },
+      { group: 'Do', label: 'Read the guestbook', hint: 'now', icon: '▤', keys: 'guestbook notes map pins', run: () => (active ? active.book() : go('/now#guestbook')) },
+    ];
+  },
   mount(view, ctx) {
     const phone = window.matchMedia(PHONE);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,7 +86,7 @@ export default {
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
     let dead = false;
 
-    // ── the board: header (the room's plate, the place, the record) and six rows
+    // ── the board: header (the room's plate, the place, the record) and seven rows
     const title = plate('now');
     const date = h('span', { class: 'nb-date', text: today() });
     const artBox = h('div', { class: 'nw-art', role: 'img', 'aria-label': 'Album art of what is playing' });
@@ -87,8 +106,11 @@ export default {
     const sky = h('div', { class: 'nw-sky', 'aria-hidden': 'true' });
     const so = h('nav', { class: 'nw-so', 'aria-label': 'Elsewhere' },
       ...SOCIALS.map((s) => h('a', { href: s.href, target: '_blank', rel: 'noopener' }, s.label)));
-    const stage = h('div', { class: 'nw-stage' }, sky, board, so);
-    view.append(stage, nextRoom('now'));
+    // below the fold there is more: a small way down to it
+    const down = h('a', { class: 'nw-down', href: '#guestbook' }, h('span', { text: 'the guestbook' }), h('i', { 'aria-hidden': 'true', text: '↓' }));
+    const stage = h('div', { class: 'nw-stage' }, sky, board, so, down);
+    const bookSec = h('section', { id: 'guestbook', class: 'part part-guestbook' });
+    view.append(stage, bookSec, nextRoom('now'));
 
     const B = createBoard(list);
     let copied = false;
@@ -96,6 +118,15 @@ export default {
     const valueAt = () => (B.stacked ? 0 : 12);
     const copyFits = () => B.cols - valueAt() >= EMAIL.length + 9;
     const mailSegs = () => (copied ? ['Copied. See you in your inbox'] : copyFits() ? [EMAIL, '[copy]'] : [EMAIL]);
+    // a link made of tiles: wraps the tiles of one line from `from` for `n` tiles
+    const wrapTiles = (row, el, from, n) => {
+      const line = row.lineEls[B.stacked ? 1 : 0], ts = row.tiles[B.stacked ? 1 : 0];
+      if (!line || !ts || ts.length <= from) return null;
+      const to = Math.min(ts.length, from + n);
+      line.insertBefore(el, ts[from].el);
+      for (let i = from; i < to; i++) el.append(ts[i].el);
+      return el;
+    };
 
     B.row('town', { label: 'Ann Arbor', lines: 1, opts: { sep: '   ' } });
     B.row('me', { label: 'Camron', lines: 2, opts: { firstSep: '  ' } });
@@ -106,15 +137,31 @@ export default {
       label: 'Write', lines: 1, opts: { sep: '   ' },
       // the address is a mailto link and [COPY] a button, both made of tiles
       decorate(row) {
-        const line = row.lineEls[B.stacked ? 1 : 0], ts = row.tiles[B.stacked ? 1 : 0];
         const at = valueAt();
-        if (!line || !ts || ts.length <= at) return;
-        const wrap = (el, from, to) => { line.insertBefore(el, ts[from].el); for (let i = from; i < to; i++) el.append(ts[i].el); return el; };
         // the link covers the address, or as much of the line as there is; [COPY] only where mailSegs put it
-        wrap(h('a', { class: 'nb-mail', href: `mailto:${EMAIL}`, 'aria-label': `Email ${EMAIL}` }), at, Math.min(ts.length, at + EMAIL.length));
+        if (!wrapTiles(row, h('a', { class: 'nb-mail', href: `mailto:${EMAIL}`, 'aria-label': `Email ${EMAIL}` }), at, EMAIL.length)) return;
         if (!copyFits()) return;
-        const btn = wrap(h('button', { class: `nb-copy${copied ? ' done' : ''}`, type: 'button', 'aria-label': 'Copy the email address' }), at + EMAIL.length + 3, at + EMAIL.length + 9);
-        btn.addEventListener('click', onCopy);
+        const btn = wrapTiles(row, h('button', { class: `nb-copy${copied ? ' done' : ''}`, type: 'button', 'aria-label': 'Copy the email address' }), at + EMAIL.length + 3, 6);
+        btn?.addEventListener('click', onCopy);
+      },
+    });
+    // the guestbook's newest arrival, a link down to it
+    let book = null;
+    const bookSegs = () => {
+      if (!book) return [];
+      if (!book.total) return ['Be the first to sign'];
+      const l = book.latest;
+      const who = l ? `last from ${l.name || 'someone'}${l.region ? ` in ${l.region}` : ''}` : '';
+      return [`${nf(book.total)} ${book.total === 1 ? 'note' : 'notes'}`, who];
+    };
+    B.row('book', {
+      label: 'Guestbook', lines: 2, opts: { sep: '   ' },
+      // the whole value is a link down to the book (as far as its first line has text)
+      decorate(row) {
+        const ts = row.tiles[B.stacked ? 1 : 0];
+        if (!ts) return;
+        const at = valueAt(), end = ts.map((t) => t.ch).join('').trimEnd().length;
+        if (end > at) wrapTiles(row, h('a', { class: 'nb-mail nb-book', href: '#guestbook', 'aria-label': 'Down to the guestbook' }), at, end - at);
       },
     });
     B.get('play').el.append(prog);
@@ -205,10 +252,15 @@ export default {
       if (live.state.visitor) segs.push(`you are #${nf(live.state.visitor)}`);
       return { segs, say: `${nf(s.views)} views and ${nf(s.uniques)} visitors so far${live.state.visitor ? `; you are visitor ${nf(live.state.visitor)}` : ''}` };
     };
+    const guest = () => {
+      const segs = bookSegs();
+      const l = book?.latest;
+      return { segs, say: !book ? 'Opening the guestbook' : !book.total ? 'Nobody has signed the guestbook yet' : `${book.total} guestbook notes${l ? `, the last from ${l.name || 'someone'}${l.region ? ` in ${l.region}` : ''}` : ''}` };
+    };
 
     const restore = () => {
       // after a rebuild every row is laid out again at once, without flapping
-      for (const [key, fn] of [['town', town], ['me', mine], ['play', playing], ['here', here], ['sofar', sofar]]) {
+      for (const [key, fn] of [['town', town], ['me', mine], ['play', playing], ['here', here], ['sofar', sofar], ['book', guest]]) {
         const r = fn(); B.set(key, r.segs, { say: r.say, label: r.label, instant: true });
       }
       B.set('write', mailSegs(), { say: `Write to ${EMAIL}`, instant: true });
@@ -278,6 +330,7 @@ export default {
     let backT = 0;
     async function onCopy(e) {
       e.preventDefault();
+      e.stopPropagation();
       if (!(await quietCopy(EMAIL)) || dead) return;
       copied = true;
       list.querySelector('.nb-copy')?.classList.add('done');
@@ -292,19 +345,98 @@ export default {
       }, 2400);
     }
 
-    // ── a click on the open sky is an event in the world
-    const onClick = (e) => {
-      if (!sk || e.target.closest('a, button, .nw-board')) return;
+    // ── the guestbook, below; its newest arrival flaps the GUESTBOOK row
+    let bookKey = '';
+    const gb = mountGuestbook(bookSec, ctx, {
+      onBook(b) {
+        const k = `${b.total}|${b.latest?.id ?? ''}`;
+        if (k === bookKey) return;
+        bookKey = k; book = b;
+        const r = guest();
+        // the row flaps to the news, and its link is laid again over the new text
+        B.set('book', r.segs, { say: r.say });
+        const row = B.get('book');
+        if (row) { row.el.querySelectorAll('.nb-book').forEach((a) => { a.replaceWith(...a.childNodes); }); row.decorate?.(row); }
+      },
+    });
+
+    // ── toys: a tile spins when you poke it (with a mouse, drag along a row to spin each one you
+    // cross; a finger pokes on the tap, so scrolling over the board leaves it alone)
+    let dragging = false, lastType = 'mouse';
+    const tileOf = (e) => { const el = e.target.closest?.('.t'); return el && !el.closest('a, button') ? el : null; };
+    const onTileDown = (e) => {
+      lastType = e.pointerType;
+      if (e.pointerType !== 'mouse' || e.button) return;
+      const el = tileOf(e);
+      if (!el) return;
+      if (B.poke(el)) sfx.play('flap', { pitch: 0.9 + Math.random() * 0.3 });
+      dragging = true;
+    };
+    const onTileTap = (e) => {
+      if (lastType === 'mouse') return;
+      const el = tileOf(e);
+      if (el && B.poke(el)) sfx.play('flap', { pitch: 0.9 + Math.random() * 0.3 });
+    };
+    const onTileOver = (e) => {
+      if (!dragging) return;
+      const el = e.target.closest?.('.t');
+      if (!el || el.closest('a, button')) return;
+      if (B.poke(el, { spread: 0, spins: 2 })) sfx.play('flap', { pitch: 1 + Math.random() * 0.3, gain: 0.7 });
+    };
+    const stopDrag = () => { dragging = false; };
+    list.addEventListener('pointerdown', onTileDown);
+    list.addEventListener('pointerover', onTileOver);
+    list.addEventListener('click', onTileTap);
+    window.addEventListener('pointerup', stopDrag);
+    window.addEventListener('pointercancel', stopDrag);
+
+    // the record flips over again
+    const onArt = (e) => {
+      if (!art?.poke()) return;
+      fx.burst(e.clientX, e.clientY, { chars: '♪♫·', n: 7, color: 'ink', speed: 150 });
+      sfx.play('flap', { pitch: 0.7 });
+    };
+    artBox.addEventListener('click', onArt);
+
+    // ── a click on the open sky bursts the weather from there; the weather shies from the pointer
+    const inSky = (e) => {
       const r = sky.getBoundingClientRect();
       const x = e.clientX - r.left, y = e.clientY - r.top;
-      if (x >= 0 && y >= 0 && x <= r.width && y <= r.height) sk.poke(x, y);
+      return x >= 0 && y >= 0 && x <= r.width && y <= r.height ? { x, y } : null;
     };
+    const onClick = (e) => {
+      if (!sk || e.target.closest('a, button, .nw-board')) return;
+      const p = inSky(e);
+      if (!p) return;
+      sk.poke(p.x, p.y);
+      fx.burst(e.clientX, e.clientY, { chars: BURST_GLYPHS[sk.kind] || BURST_GLYPHS.clear, color: 'ink', n: 10, speed: 200 });
+      sfx.play(sk.kind === 'rain' || sk.kind === 'cloud' ? 'whoosh' : 'pop', { pitch: 0.8 + Math.random() * 0.4 });
+    };
+    const onMove = (e) => {
+      if (!sk || e.pointerType !== 'mouse') return;
+      const p = e.target.closest('.nw-board, .nw-so, .nw-down') ? null : inSky(e);
+      sk.hover(p?.x ?? null, p?.y);
+      stage.classList.toggle('sky-on', !!p);
+    };
+    const onOut = () => { sk?.hover(null); stage.classList.remove('sky-on'); };
     stage.addEventListener('click', onClick);
+    stage.addEventListener('pointermove', onMove);
+    stage.addEventListener('pointerleave', onOut);
     const onMotion = () => { sk?.setStill(motion.matches); setProgress(record); };
     motion.addEventListener('change', onMotion);
 
+    // ── what the palette can ask of this room while it is on screen, and ?play=pins
+    const api = {
+      play: () => gb.play(),
+      sign: () => gb.focusNote(),
+      book: () => bookSec.scrollIntoView({ block: 'start', behavior: motion.matches ? 'auto' : 'smooth' }),
+    };
+    active = api;
+    if (new URLSearchParams(location.search).get('play') === 'pins') gb.play();
+
     return () => {
       dead = true;
+      if (active === api) active = null;
       if (idle) cancelIdle(idle);
       for (const t of timers) clearTimeout(t);
       timers.clear();
@@ -314,7 +446,16 @@ export default {
       phone.removeEventListener('change', onPhone);
       motion.removeEventListener('change', onMotion);
       stage.removeEventListener('click', onClick);
+      stage.removeEventListener('pointermove', onMove);
+      stage.removeEventListener('pointerleave', onOut);
+      list.removeEventListener('pointerdown', onTileDown);
+      list.removeEventListener('pointerover', onTileOver);
+      list.removeEventListener('click', onTileTap);
+      window.removeEventListener('pointerup', stopDrag);
+      window.removeEventListener('pointercancel', stopDrag);
+      artBox.removeEventListener('click', onArt);
       prog.getAnimations().forEach((a) => a.cancel());
+      gb.cleanup();
       B.destroy();
       sk?.destroy(); art?.destroy();
     };
