@@ -71,9 +71,12 @@ export function initPress() {
     const el = e.target.closest?.(PRESS);
     if (!el || el.disabled || off(el, 'press')) return;
     pressed = el; sx = e.clientX; sy = e.clientY;
+    // small things squish a lot, a full-width row barely: the same press reads the same at any size
+    const r = el.getBoundingClientRect(), big = Math.max(r.width, r.height);
+    const to = big < 64 ? 0.86 : big < 160 ? 0.92 : big < 360 ? 0.96 : 0.985;
     const s = spring(el);
-    if (reduced()) { el.style.scale = '0.97'; return; }
-    s.ts = 0.9; s.k = 900; s.c = 38; // quick and firm going down
+    if (reduced()) { el.style.scale = String(Math.max(to, 0.97)); return; }
+    s.ts = to; s.k = 900; s.c = 38; // quick and firm going down
     run();
   }, { passive: true });
 
@@ -84,7 +87,7 @@ export function initPress() {
     if (reduced()) { el.style.scale = ''; return; }
     const s = spring(el);
     s.ts = 1; s.k = 520; s.c = 13; // loose coming back: it overshoots and wobbles once
-    s.vs += 2.2;
+    s.vs += (1 - s.s) * 18;
     run();
     const moved = Math.hypot(e.clientX - sx, e.clientY - sy) > 10;
     if (ok && !moved && el.contains(e.target)) {
