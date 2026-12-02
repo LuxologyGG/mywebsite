@@ -128,7 +128,7 @@ export function createEmblem(el, G, { align = 'left', pad = 28, size = 1 } = {})
           // pushed away from the pointer, and a little along the way it is moving
           p.vx += ((dx / d) * 3600 * f + ptr.vx * 1.2 * f) * dt;
           p.vy += ((dy / d) * 3600 * f + ptr.vy * 1.2 * f) * dt;
-          p.vr += (Math.random() - 0.5) * 30 * f * dt;
+          if (Math.abs(ptr.vx) + Math.abs(ptr.vy) > 20) p.vr += (Math.random() - 0.5) * 30 * f * dt; // a passing mouse spins them; a resting one doesn't
           p.lit = Math.max(p.lit, f);
         }
       }
@@ -139,8 +139,8 @@ export function createEmblem(el, G, { align = 'left', pad = 28, size = 1 } = {})
       const off = Math.abs(p.x - p.hx) + Math.abs(p.y - p.hy);
       p.lit = Math.max(0, p.lit - dt * 1.6);
       if (off > 0.25 || Math.abs(p.vx) + Math.abs(p.vy) > 4 || Math.abs(p.r) > 0.01 || p.lit > 0) moving = true;
-      if (Math.abs(p.vx) + Math.abs(p.vy) > 2 || Math.abs(p.vr) > 0.05 || Math.abs(p.lit - lit0) > 0.002) still = false;
       else { p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; p.r = 0; p.vr = 0; }
+      if (Math.abs(p.vx) + Math.abs(p.vy) > 2 || Math.abs(p.vr) > 0.05 || Math.abs(p.lit - lit0) > 0.002) still = false;
     }
     for (let i = gone.length - 1; i >= 0; i--) {
       const q = gone[i];

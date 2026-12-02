@@ -365,7 +365,7 @@ export function createToss({ box, map, target, onOpen, onClose }) {
       try {
         // the land has to be here to aim at; if it is not coming (offline), let go of the click
         let waitT = 0;
-        const ok = await Promise.race([map.ready.then(() => true), new Promise((r) => { waitT = setTimeout(() => r(false), 5000); })]);
+        const ok = await Promise.race([(map.load ? map.load() : map.ready).then(() => true), new Promise((r) => { waitT = setTimeout(() => r(false), 5000); })]);
         clearTimeout(waitT);
         if (dead) return;
         if (!ok) { busy = false; return; }

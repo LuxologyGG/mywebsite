@@ -23,12 +23,15 @@ import { sfx } from './sfx.js';
 const PRESS = 'button, .btn, .icon-btn, .rm, .tab, [data-press]';
 const MAGNET = '.btn, .icon-btn, [data-magnet]';
 
-/* ── springs: one per element, stepped together while any is moving ── */
-const springs = new Map();
+/* ── springs: one per element, stepped together while any is moving. An element's spring is kept
+ *    weakly (a button that has left the page takes its spring with it); only moving springs are held ── */
+const springs = new WeakMap();
+const moving = new Set();
 let raf = 0, last = 0;
 function spring(el) {
   let s = springs.get(el);
   if (!s) { s = { el, x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, tx: 0, ty: 0, ts: 1, k: 420, c: 18 }; springs.set(el, s); }
+  moving.add(s); // whoever asks for a spring is about to move it
   return s;
 }
 function run() {
@@ -38,9 +41,10 @@ function step(now) {
   raf = 0;
   const dt = Math.min(0.032, last ? (now - last) / 1000 : 0.016);
   last = now;
-  let moving = false;
-  for (const [el, s] of springs) {
-    if (!el.isConnected) { springs.delete(el); continue; }
+  let any = false;
+  for (const s of moving) {
+    const el = s.el;
+    if (!el.isConnected) { moving.delete(s); springs.delete(el); continue; }
     // a few sub-steps keep a stiff spring stable at 30 fps
     for (let i = 0; i < 3; i++) {
       const h = dt / 3;
@@ -54,14 +58,15 @@ function step(now) {
       s.x = s.tx; s.y = s.ty; s.s = s.ts;
       el.style.translate = s.x || s.y ? `${s.x.toFixed(2)}px ${s.y.toFixed(2)}px` : '';
       el.style.scale = s.s !== 1 ? s.s.toFixed(4) : '';
+      moving.delete(s);
       if (!s.x && !s.y && s.s === 1) springs.delete(el);
       continue;
     }
-    moving = true;
+    any = true;
     el.style.translate = `${s.x.toFixed(2)}px ${s.y.toFixed(2)}px`;
     el.style.scale = s.s.toFixed(4);
   }
-  if (moving) raf = requestAnimationFrame(step);
+  if (any) raf = requestAnimationFrame(step);
 }
 
 const off = (el, what) => !!el.closest(`[data-${what}="off"]`);
@@ -90,7 +95,7 @@ export function initPress() {
     held.delete(e.pointerId);
     const { el, sx, sy } = p;
     for (const q of held.values()) if (q.el === el) return; // another finger still holds it down
-    if (reduced()) { el.style.scale = ''; springs.delete(el); return; }
+    if (reduced()) { const s0 = springs.get(el); if (s0) moving.delete(s0); springs.delete(el); el.style.scale = ''; return; }
     const s = spring(el);
     s.ts = 1; s.k = 520; s.c = 13; // loose coming back: it overshoots and wobbles once
     s.vs += (1 - s.s) * 18;
@@ -117,19 +122,24 @@ export function initPress() {
 
   // magnetic buttons: they lean toward the pointer, a few pixels at most
   if (!fine()) return;
-  let cur = null, box = null;
+  // the button the mouse is on, held weakly: a room left by a key (the mouse never moved) is not kept
+  // alive by the last button it rested on
+  let curRef = null, box = null;
+  const current = () => { const el = curRef?.deref() || null; return el && el.isConnected ? el : null; };
   const leave = () => {
-    if (!cur) return;
-    const s = spring(cur);
+    const el = current();
+    curRef = null; box = null;
+    if (!el) return;
+    const s = spring(el);
     s.tx = 0; s.ty = 0; s.k = 260; s.c = 11;
     run();
-    cur = null; box = null;
   };
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || reduced()) return;
     const el = e.target.closest?.(MAGNET);
     const ok = el && !el.disabled && !off(el, 'magnet') ? el : null;
-    if (ok !== cur) { leave(); cur = ok; box = null; }
+    if (ok !== current()) { leave(); curRef = ok ? new WeakRef(ok) : null; box = null; }
+    const cur = current();
     if (!cur) return;
     if (!box) {
       const r = cur.getBoundingClientRect(), s = spring(cur);

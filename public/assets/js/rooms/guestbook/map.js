@@ -731,6 +731,9 @@ export function createMap(box, { cells, onHover, onSelect, onSea, onSeaHover }) 
     redraw() { cv.invalidate(); },
     get busy() { return !!lift; },
 
+    /* the land, now: a game wants it (and the network may be back), so don't wait for the next retry */
+    load() { if (!worldData) { clearTimeout(retryT); retryMs = 2000; relayout(); } return ready; },
+
     destroy() {
       token++;
       cancelIdle(idle);
