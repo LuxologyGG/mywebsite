@@ -140,7 +140,7 @@ export function createRouter({ rooms, ctx, onEnter, carry }) {
       return;
     }
     // Back between two states of one room (/work?b=a, /work?b=b) shows the other state
-    show(room, { push: false, force: room === current });
+    show(room, { push: false, force: room === current, url: location.pathname + location.search + location.hash });
   });
 
   return {

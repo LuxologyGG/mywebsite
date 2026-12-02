@@ -52,7 +52,7 @@ function roll(el, v) {
   if (el._nf) { el._nf.update(v); return; }
   el.textContent = String(v);
   flow().then((ok) => {
-    if (!ok || !el.isConnected || el._nf) return;
+    if (!ok || !el.isConnected || el._nf || el._v == null) return;
     const f = document.createElement('number-flow');
     f.transformTiming = { duration: 500, easing: 'cubic-bezier(.2,0,0,1)' };
     f.spinTiming = { duration: 500, easing: 'cubic-bezier(.2,0,0,1)' };
@@ -63,6 +63,16 @@ function roll(el, v) {
     f.update(el._v);
   });
 }
+
+/* a count we don't know (yet): a dot, not a number */
+function blank(el) {
+  if (el._v === null && !el._nf) return;
+  el._v = null;
+  el._nf = null;
+  el.textContent = '·';
+}
+/* aria-invalid="true" (an empty aria-invalid reads as false) */
+const invalid = (el, on) => (on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'));
 
 const regionText = (r) => (r ? r.replace(/\s*,\s*/, ', ') : 'somewhere');
 /* a name the map's cells can set (plain letters), for the game's target */
@@ -144,6 +154,9 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
   let selected = null, lighted = null, pending = null, filter = 'all';
   // while the book loads: notes the socket took down, and whether reaction counts moved
   let booting = true, reactedLive = false;
+  // complete: the last page came back short (the whole book is in); failed: the book never opened;
+  // located: the location lookup has answered (youAt can still be null: we can't tell where you are)
+  let complete = false, failed = false, located = false, resting = null;
   const gone = new Set();
   const mineIds = new Set();
   const cards = new Map();
@@ -253,11 +266,23 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
   }
 
   // ── the filter row: a radio group (arrows move and choose), each with its count ──
+  // (a count from part of the book would be wrong: until the whole book is in, a filter shows a dot)
+  const whole = () => !booting && !failed && (complete || total <= notes.length);
   const paintCounts = () => {
     for (const x of fbtns) {
-      const v = x.key === 'all' ? Math.max(total, notes.length) : (x.key === 'near' || x.key === 'far') && !youAt ? null : notes.filter(SHOWS[x.key]).length;
-      roll(x.n, v);
+      const v = x.key === 'all' ? (booting || failed ? null : Math.max(total, notes.length))
+        : !whole() || ((x.key === 'near' || x.key === 'far') && !youAt) ? null
+        : notes.filter(SHOWS[x.key]).length;
+      if (v == null) blank(x.n); else roll(x.n, v);
     }
+  };
+  /* what an empty filter says: why there is nothing, and (when signing would change that) a link up */
+  const emptyLine = () => {
+    if (resting) return { text: 'reading the rest of the book…', sign: false };
+    if ((filter === 'near' || filter === 'far') && !youAt) {
+      return located ? { text: "can't tell where you are, so nothing is near or far.", sign: false } : { text: 'finding where you are…', sign: false };
+    }
+    return { text: FILTERS.find((x) => x.key === filter).empty, sign: true };
   };
   function setFilter(k, { focus = false } = {}) {
     if (!SHOWS[k]) return;
@@ -268,7 +293,7 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     if (!moved) return;
     sec.classList.toggle('filtered', k !== 'all');
     applyFilter({ moved: true });
-    if (k !== 'all' && total > notes.length) loadRest();
+    if (k !== 'all') loadRest();
   }
   fbtns.forEach((x) => x.b.addEventListener('click', () => {
     setFilter(x.key);
@@ -287,10 +312,13 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
   function applyFilter({ moved = false, quiet: hush = false } = {}) {
     let n = 0;
     for (const nt of notes) { const el = cards.get(nt.id); if (!el) continue; const ok = shows(nt); if (el.hidden === ok) el.hidden = !ok; if (ok) n++; }
-    const f = FILTERS.find((x) => x.key === filter);
     const none = filter !== 'all' && !n && !booting;
-    if (none && emptyText.textContent !== f.empty) emptyText.textContent = f.empty;
-    empty.hidden = !none;
+    const line = none ? emptyLine() : null;
+    if (line) {
+      if (emptyText.textContent !== line.text) emptyText.textContent = line.text;
+      emptySign.hidden = !line.sign;
+    }
+    empty.hidden = !line;
     firstStop();
     paintCounts();
     syncMap({ quiet: hush });
@@ -391,8 +419,8 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     status.textContent = text;
     msg.classList.toggle('has', !!text);
     msg.classList.toggle('bad', !!text && bad);
-    name.toggleAttribute('aria-invalid', bad && field === name);
-    body.toggleAttribute('aria-invalid', bad && field === body);
+    invalid(name, bad && field === name);
+    invalid(body, bad && field === body);
     if (text && !bad) sayT = later(() => say(''), 3600);
   };
   const onName = () => {
@@ -514,13 +542,18 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     notes = [...fresh, ...got];
     if (!reactedLive) counts = d.reactions || {};
     total = Math.max((d.total ?? all.length) + fresh.length - (all.length - got.length), notes.length);
+    complete = all.length < PAGE;
     map?.setNotes(notes);
     render(); paintReacts();
+    // the rest of the book comes in behind the first page, so the filters count all of it
+    loadRest();
     if (phone.matches && !youAt && notes.length) pickContinent();
     if (d.offline) { quiet.hidden = false; quiet.textContent = 'The book opens on the live site.'; btn.disabled = true; }
   }).catch(() => {
     if (dead) return;
     booting = false;
+    failed = true;
+    paintCounts();
     quiet.hidden = false;
     quiet.textContent = 'The book is resting. Try again in a minute.';
   });
@@ -529,6 +562,7 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     if (!last) return [];
     const d = await load(last.id, limit);
     if (dead) return [];
+    if ((d.comments || []).length < limit) complete = true; // a short page: that was the end of the book
     const got = (d.comments || []).filter((c) => !notes.some((n) => n.id === c.id));
     notes.push(...got);
     for (const c of got) list.append(card(c));
@@ -547,17 +581,20 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     more.disabled = false;
   });
   // a filter counts the whole book, not just the first page: the rest comes in behind it (a few pages at most)
-  let resting = null;
   function loadRest() {
-    if (resting) return;
+    if (resting || dead || booting || failed || whole()) return;
     resting = (async () => {
-      for (let k = 0; k < 4 && total > notes.length && !dead; k++) if (!(await older(100)).length) break;
+      for (let k = 0; k < 4 && !whole() && !dead; k++) if (!(await older(100)).length) break;
+    })().catch(() => {}).finally(() => {
+      resting = null;
       if (dead) return;
-      more.hidden = !(total > notes.length);
+      more.hidden = !(total > notes.length) || complete;
       map?.setNotes(notes);
       applyFilter({ quiet: true });
       tally();
-    })().catch(() => {}).finally(() => { resting = null; });
+    });
+    more.hidden = true; // (it is coming in anyway: no second reader of the same pages)
+    applyFilter({ quiet: true }); // (an empty filter says the rest is on its way)
   }
 
   // ── where you are: the Worker's rough location, or your clock's ──
@@ -622,7 +659,9 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
   };
   document.addEventListener('click', onDocClick);
   // (the router lands on #sign in the frame after the room mounts; the focus follows a frame later)
-  let signRaf = toSign() ? requestAnimationFrame(() => { signRaf = requestAnimationFrame(() => { signRaf = 0; focusBody(); }); }) : 0;
+  // (only when the form is on screen: Back to /now#sign after scrolling away does not jump to an input)
+  const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; };
+  let signRaf = toSign() ? requestAnimationFrame(() => { signRaf = requestAnimationFrame(() => { signRaf = 0; if (onScreen(signBox)) focusBody(); }); }) : 0;
 
   // canvases start on the next frame, after the room has laid out
   let raf = requestAnimationFrame(() => {
@@ -636,6 +675,7 @@ export function mountGuestbook(sec, ctx, { onBook } = {}) {
     if (phone.matches) pickContinent();
     whereAreYou().then((w) => {
       if (dead) return;
+      located = true;
       youAt = w && Number.isFinite(w.lat) ? [w.lat, w.lng] : placeOfTz(live.tz);
       map.setYou(youAt || null, {});
       if (phone.matches) pickContinent();

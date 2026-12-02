@@ -20,14 +20,16 @@ import { CELL_FONT } from '../../stage/cells.js';
 const RAMP = ' .·:-=+*#%@';
 const ROW_MS = 20, FRAME_MS = 46; // the print: each row flaps (top halves, bottom halves) then lands, a row every ROW_MS
 
-export function loadCover(url) {
+export function loadCover(url, { timeout = 4000 } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    // a cover that never answers is no cover: the record shows instead
+    const t = setTimeout(() => { img.onload = img.onerror = null; img.src = ''; reject(new Error('cover timeout')); }, timeout);
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
-    img.onerror = () => reject(new Error('cover'));
+    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => { clearTimeout(t); resolve(img); });
+    img.onerror = () => { clearTimeout(t); reject(new Error('cover')); };
     img.src = url;
   });
 }

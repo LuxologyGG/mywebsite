@@ -595,7 +595,8 @@ export function createFace(room, { onPoke, onLayout } = {}) {
   /* idle: every so often his head drops, and he catches it */
   function nodLater() {
     nodTimer = setTimeout(() => {
-      if (dead || moodName !== 'idle' || bobbing) return;
+      if (dead || moodName !== 'idle') return;
+      if (bobbing) { nodLater(); return; } // (busy bobbing: the nod waits for the next one)
       nodAnim = canvas.animate?.([
         { rotate: '0deg', translate: '0 0', easing: 'cubic-bezier(.5, 0, .9, .6)' },
         { rotate: '3.4deg', translate: '0 7px', offset: 0.78, easing: 'cubic-bezier(.2, 1.4, .5, 1)' },

@@ -23,6 +23,16 @@ import { loadCover, readCover, coverCells, vinyl } from './cover.js';
 
 const HOLD_MS = 2300; // how long the cover holds the hero once it has printed
 let tookOver = ''; // the track whose cover already took over this visit: coming back home doesn't replay it
+let release = 0; // the palette going back after a home closed: a home that mounts again at once keeps it
+
+const carrying = () => document.documentElement.classList.contains('carrying');
+/* the room transition (ui/carry.js) lands first: about half a second, never more than 1.5 s */
+const afterCarry = () => new Promise((res) => {
+  if (!carrying()) { res(); return; }
+  const t0 = performance.now();
+  const tick = () => (!carrying() || performance.now() - t0 > 1500 ? res() : requestAnimationFrame(tick));
+  requestAnimationFrame(tick);
+});
 
 const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 700 }) : setTimeout(fn, 60));
 const cancelIdle = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
@@ -31,6 +41,9 @@ const keyOf = (m) => (m ? `${m.title}·${m.artist || ''}` : '');
 
 export function nowThing(slot, { room, face = null, busy = () => false } = {}) {
   let dead = false, token = 0, last = null, music = null, curKey = '', idleH = 0;
+  // the same home again at once (a forced remount): the cover's palette stays on until the first poll says
+  let kept = !!release;
+  if (release) { clearTimeout(release); release = 0; }
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); return t; };
 
@@ -192,6 +205,7 @@ export function nowThing(slot, { room, face = null, busy = () => false } = {}) {
   /* ── music: on, changed, or gone ── */
   async function setMusic(m) {
     const key = keyOf(m);
+    if (kept) { kept = false; if (!m) untint({ ms: reduced() ? 300 : 1100 }); }
     if (key === curKey) { if (m) { music = m; progress(m); cardDot.dataset.s = last?.status || 'online'; } return; }
     const first = !curKey;
     curKey = key;
@@ -217,7 +231,12 @@ export function nowThing(slot, { room, face = null, busy = () => false } = {}) {
     if (art?.swatch) tint(art.swatch, { ms: reduced() ? 400 : 1500 });
     else untint({ ms: reduced() ? 300 : 900 });
     const upNow = !card.hidden && card.classList.contains('on');
-    if (first && art && !reduced() && !busy() && tookOver !== key && !take) {
+    // (the record never takes over mid-flight: it waits for the room's title to land)
+    if (first && art && !reduced() && tookOver !== key && !take && carrying()) {
+      await afterCarry();
+      if (my !== token || dead) return;
+    }
+    if (first && art && !reduced() && !busy() && !carrying() && tookOver !== key && !take) {
       tookOver = key;
       takeover(m, shown);
       return;
@@ -253,7 +272,9 @@ export function nowThing(slot, { room, face = null, busy = () => false } = {}) {
       bar.getAnimations?.().forEach((a) => a.cancel());
       small?.destroy();
       pill.remove(); card.remove();
-      untint({ now: true });
+      // the visit's palette is back in a moment (a home mounted again at once keeps the cover's)
+      clearTimeout(release);
+      release = setTimeout(() => { release = 0; untint({ now: true }); }, 0);
     },
   };
 }

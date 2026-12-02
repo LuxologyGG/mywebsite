@@ -114,6 +114,7 @@ html.stage-hot .h-room { cursor: pointer; }
 .h-take { position: fixed; left: 0; right: 0; top: calc(var(--frame-h) + env(safe-area-inset-top)); bottom: var(--bar-h); z-index: 8; display: grid; place-items: center; cursor: pointer; }
 .h-take-bg { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 88%, transparent); opacity: 0; transition: opacity .45s var(--ease); }
 .h-take.on .h-take-bg { opacity: 1; }
+.h-take.out { pointer-events: none; }
 .h-take.out .h-take-bg { opacity: 0; transition-duration: .55s; }
 .h-take-in { position: relative; display: flex; align-items: center; gap: clamp(28px, 4.4vw, 72px); max-width: 100%; padding: 0 var(--gutter); }
 .h-take-art { flex: none; line-height: 0; }

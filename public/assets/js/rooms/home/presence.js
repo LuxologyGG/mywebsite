@@ -14,7 +14,7 @@
 import { presence, lastfm } from '../../data/now.js';
 import { ago } from '../../core/util.js';
 
-const EDITOR = /visual studio code|^code$|\bvs ?code\b|vscodium|cursor|windsurf|\bzed\b|neovim|nvim|\bvim\b|sublime|intellij|webstorm|pycharm|android studio|xcode|rider|goland|clion|phpstorm|rubymine|emacs|fleet/i;
+const EDITOR = /^code$|\b(?:visual studio code|vs ?code|vscodium|cursor|windsurf|zed|neovim|nvim|vim|sublime text|sublime|intellij idea|intellij|webstorm|pycharm|android studio|xcode|rider|goland|clion|phpstorm|rubymine|emacs|fleet)\b/i;
 const editorName = (n) => (/visual studio code|^code$|vs ?code/i.test(n) ? 'vs code' : n.toLowerCase());
 
 /* "Playing Visual Studio Code" -> { verb: 'playing', name: 'Visual Studio Code' } */
@@ -83,7 +83,7 @@ export function describe(p, music = null) {
 }
 
 export function watchPresence(onChange) {
-  let dead = false, timer = 0, lastAt = 0, waiting = false, busy = false;
+  let dead = false, timer = 0, lastAt = 0, waiting = false, busy = false, known = false, misses = 0;
   async function poll() {
     clearTimeout(timer); timer = 0;
     if (dead || busy) return;
@@ -102,9 +102,15 @@ export function watchPresence(onChange) {
     } catch { /* quiet: we just don't know */ }
     busy = false;
     if (dead) return;
+    // a poll that failed says nothing new: what was known stands (the record keeps playing) and it
+    // asks again soon; only a few misses in a row mean we no longer know
+    if (!p && known && misses < 3) { misses++; timer = setTimeout(poll, 4000 * 2 ** misses); return; }
+    misses = 0;
+    known = !!p;
     try { onChange(describe(p, music), p); } catch (err) { console.error(err); }
     let ms = 30000;
-    if (music?.end) ms = Math.min(ms, Math.max(5000, music.end - Date.now() + 1500));
+    // (a track that should have ended and still shows: the usual 30 s, not a poll every few seconds)
+    if (music?.end > Date.now()) ms = Math.min(ms, Math.max(5000, music.end - Date.now() + 1500));
     timer = setTimeout(poll, ms);
   }
   const onVis = () => { if (!document.hidden && (waiting || Date.now() - lastAt > 30000)) poll(); };

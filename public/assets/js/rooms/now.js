@@ -169,8 +169,17 @@ export default {
         const segs = bookRow.segs, opts = { sep: '   ' };
         if (!signFits(c)) return pack(segs, c, lines, opts);
         if (lines === 1) return [`${(pack(segs, c - SIGN.length - 3, 1, opts)[0] || '').padEnd(c - SIGN.length)}${SIGN}`];
-        // stacked: the count and [SIGN] on the first line, who came last on the next
-        return [`${(segs[0] || '').slice(0, c - SIGN.length - 3).padEnd(c - SIGN.length)}${SIGN}`, ...pack(segs.slice(1), c, lines - 1, opts)];
+        // stacked: the count and [SIGN] on the first line, who came last on the next (a first line
+        // too long for the room beside [SIGN] breaks at a word, and its rest leads the next line)
+        const w0 = c - SIGN.length - 3, head = segs[0] || '';
+        let first = head, rest = segs.slice(1);
+        if (head.length > w0) {
+          let br = head.lastIndexOf(' ', w0);
+          if (br <= 0) br = w0;
+          first = head.slice(0, br).trimEnd();
+          rest = [head.slice(br).trim(), ...rest];
+        }
+        return [`${first.padEnd(c - SIGN.length)}${SIGN}`, ...pack(rest.filter(Boolean), c, lines - 1, opts)];
       },
       // what it says links down to the notes; [SIGN] goes to the form
       decorate(row) {
